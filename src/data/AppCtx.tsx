@@ -4,6 +4,14 @@ import { initialState } from './seed';
 import { reducer, type Action } from './store';
 import { loadState, saveState } from './persist';
 import { readShareFromUrl, parseShared, stripShareParams } from '../scene/share';
+import { track } from './analytics';
+
+/** 某件事搁了几天（向上取整到天）。埋点里唯一需要计算的数字。 */
+function daysBetween(iso: string): number {
+  const a = Date.parse(iso);
+  if (Number.isNaN(a)) return 0;
+  return Math.max(0, Math.floor((Date.now() - a) / 86400000));
+}
 
 interface Ctx {
   state: AppState;
@@ -166,9 +174,85 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // ── 埋点：唯一的调用点 ──
+  // （stateRef 在上面已经维护了 —— 它本来用于避免 interval 读到旧 state，
+  //   埋点需要「动作发生前」的 state 来算搁置天数，正好共用同一个。）
+  //
+  // 为什么包在 dispatch 上，而不是让每个组件自己调 track()：
+  //   1. 组件会越来越多，每一处都是漏记或多记的机会；
+  //   2. 只有在这里才同时拿得到「动作」和「动作发生时的完整 state」——
+  //      比如「碰一下」时要算它搁了几天，那需要 touchedAt 的旧值；
+  //   3. 哪些事件记、记什么数字，集中一处才审得清（这段是唯一会被
+  //      质疑「你们收集了什么」的代码，它必须一眼看完）。
+  //
+  // ── 刻意不记的东西 ──
+  // 用户写的任何文字都不进埋点。只记动作名和数字。
+  // 一条待办叫「去查抑郁症诊断」这种内容一旦外流，代价由用户承担、
+  // 收益归我们，这个交换不成立。
+  const trackedDispatch = useMemo<React.Dispatch<Action>>(() => {
+    return (action: Action) => {
+      const s = stateRef.current;
+      try {
+        switch (action.type) {
+          case 'addLoose':
+            // open 记的是「动作发生后」还悬着的件数 ——
+            // 这个数比「总共记了多少」有用：它说明积压到了什么程度。
+            track('add_loose', {
+              open: s.loose.filter((e) => !e.doneAt && !e.droppedAt).length + 1,
+            });
+            break;
+          case 'touchLoose': {
+            const e = s.loose.find((x) => x.id === action.id);
+            track('touch_loose', {
+              days: e ? daysBetween(e.touchedAt) : undefined,
+              touchCount: (e?.touchCount ?? 0) + 1,
+            });
+            break;
+          }
+          case 'startedLoose': {
+            const e = s.loose.find((x) => x.id === action.id);
+            track('start_loose', { days: e ? daysBetween(e.touchedAt) : undefined });
+            break;
+          }
+          case 'finishLoose': {
+            const e = s.loose.find((x) => x.id === action.id);
+            track('finish_loose', { days: e ? daysBetween(e.touchedAt) : undefined });
+            break;
+          }
+          case 'dropLoose': {
+            const e = s.loose.find((x) => x.id === action.id);
+            track('drop_loose', { days: e ? daysBetween(e.touchedAt) : undefined });
+            break;
+          }
+          case 'undoDropLoose':
+            track('undo_drop');
+            break;
+          case 'renameLoose':
+            track('rename_loose');
+            break;
+          case 'addFloor':
+            track('add_floor', { floors: s.project.floors.length + 1 });
+            break;
+          case 'topOut':
+            track('top_out', { floors: s.project.floors.length });
+            break;
+          case 'newProject':
+            track('new_project');
+            break;
+          default:
+            // 其余动作不记 —— 埋点表里没有的，一律不收集。
+            break;
+        }
+      } catch {
+        /* 埋点绝不能影响真实动作 */
+      }
+      dispatch(action);
+    };
+  }, []);
+
   const value = useMemo<Ctx>(
-    () => ({ state, dispatch, autoAdvance, setAutoAdvance, tick }),
-    [state, autoAdvance, tick],
+    () => ({ state, dispatch: trackedDispatch, autoAdvance, setAutoAdvance, tick }),
+    [state, trackedDispatch, autoAdvance, tick],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

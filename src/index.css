@@ -3154,3 +3154,326 @@ pre.dump {
   line-height: 1.55;
   color: #a89d88;
 }
+
+
+/* ══════════════════════════════════════════════════════════
+   分享 —— 楼盖完之后，唯一值得做的一件事
+   ══════════════════════════════════════════════════════════ */
+
+/* 分享行：嵌在楼展开的内容下面，不能比楼本身更抢眼 */
+.sh {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(138, 102, 66, 0.28);
+}
+.sh-head {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--k-ink-soft);
+  margin-bottom: 7px;
+}
+.sh-row {
+  display: flex;
+  gap: 7px;
+}
+/* 两个按钮等宽 —— 它们地位相同，不该有主次之分。
+   只是「发一张图」对扩散更有效，所以排在前面。 */
+.sh-btn {
+  flex: 1;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  /* 36px 高：这是次要操作，不需要 44px 那么重，
+     但也不能低于 32px（手指点不中的下限）。 */
+  padding: 9px 0;
+  color: var(--k-ink);
+  background: rgba(255, 248, 230, 0.55);
+  border: 1px solid rgba(138, 102, 66, 0.34);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.sh-btn:hover:not(:disabled) {
+  background: rgba(255, 217, 122, 0.3);
+}
+.sh-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sh-msg {
+  margin: 7px 0 0;
+  font-size: 10px;
+  color: #4a6a28;
+}
+.sh-msg.is-fail {
+  color: #9a3f2a;
+}
+/* 复制失败时把链接摆出来让用户手动复制。
+   长单词必须能断，否则会横向撑破面板。 */
+.sh-url {
+  display: block;
+  margin-top: 4px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 8.5px;
+  color: var(--k-ink-soft);
+  word-break: break-all;
+  user-select: all;
+}
+.sh-note {
+  margin: 7px 0 0;
+  font-size: 9px;
+  line-height: 1.5;
+  color: #8d7f6e;
+}
+
+/* ── 只读分享页 ──
+   这一屏是给「从没听过这个应用的人」看的。
+   所以它不用游戏界面的网格和边框，走杂志页的排法：
+   大留白、单一栏目、没有可点的地方。 */
+.sv {
+  min-height: 100dvh;
+  padding: 22px 22px calc(22px + env(safe-area-inset-bottom, 0px));
+  background: #14120f;
+  color: #e8e0cf;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+}
+.sv-kicker {
+  width: 100%;
+  max-width: 320px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: #8d8272;
+  margin-bottom: 8px;
+}
+/* 楼名必须比产品名大 ——
+   读者要知道「是谁盖了什么」，不是「这是什么应用」。 */
+.sv-title {
+  width: 100%;
+  max-width: 320px;
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #f0e8d6;
+}
+.sv-card {
+  width: 100%;
+  /* 卡片在分享页上比导出的图小一圈 ——
+     目的是让「我也盖一栋」也落在第一屏里。
+     按钮在折叠线以下等于把转化押在「用户愿意往下滚」上。 */
+  max-width: 280px;
+  border: 1px solid #2e2a24;
+  background: #1c1916;
+}
+.sv-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.sv-card-fallback {
+  padding: 60px 20px;
+  text-align: center;
+}
+.sv-fb-name {
+  font-size: 16px;
+  color: #e8e0cf;
+}
+.sv-fb-floors {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #8d7f6e;
+}
+
+.sv-list {
+  width: 100%;
+  max-width: 320px;
+  margin-top: 24px;
+  /* 列表在按钮之后，它是「想多了解的人往下读」的内容，
+     不是必经之路。 */
+}
+.sv-list-head {
+  font-size: 10px;
+  color: #7d7263;
+  margin-bottom: 10px;
+}
+.sv-list ol {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+/* 楼层号是**真实层号**，不是列表序号 ——
+   楼是有高度的，编号就是它在楼里的位置。 */
+.sv-list li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #c9bfa8;
+  border-top: 1px solid #242019;
+}
+.sv-list-dash {
+  flex-shrink: 0;
+  min-width: 16px;
+  font-size: 11.5px;
+  color: #6d6455;
+  text-align: right;
+}
+
+.sv-foot {
+  width: 100%;
+  max-width: 320px;
+  /* 不再是 margin-top:auto —— 它现在跟在卡片后面，
+     在列表之前。auto 会把它推到底部，正好是我们想避免的位置。 */
+  margin-top: 20px;
+  padding-top: 0;
+}
+.sv-cta {
+  width: 100%;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 14px 0;
+  color: #1c1916;
+  background: #d9a441;
+  border: 0;
+  cursor: pointer;
+  /* 44px 以上 —— 这是这一屏唯一的按钮，
+     点不中就等于这一屏白做。 */
+  min-height: 46px;
+}
+.sv-cta:hover {
+  background: #e8b955;
+}
+.sv-note {
+  margin: 10px 0 0;
+  font-size: 9.5px;
+  line-height: 1.6;
+  color: #8d8272;
+  text-align: center;
+}
+.sv-end {
+  width: 100%;
+  max-width: 320px;
+  margin: 28px 0 0;
+  padding-top: 14px;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  color: #4f4a42;
+  text-align: center;
+  border-top: 1px solid #211d18;
+}
+
+.sv-bad {
+  max-width: 300px;
+  margin-top: 18vh;
+  text-align: center;
+}
+.sv-bad h1 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #e8e0cf;
+}
+.sv-bad p {
+  margin: 0 0 22px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #8d7f6e;
+}
+
+/* ── 数据面板：使用数据 ──
+   用户自己的行为日志。摆在这里是因为它是「我的东西」，
+   不是我们后台的东西 —— 措辞和位置都必须说清这一点。 */
+.dp-usage {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(138, 102, 66, 0.24);
+}
+.dp-usage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.dp-usage-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--k-ink);
+}
+.dp-usage-sub {
+  font-size: 8.5px;
+  color: #8d7f6e;
+}
+.dp-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.dp-usage-cell {
+  padding: 7px 6px;
+  background: rgba(255, 248, 230, 0.4);
+  border: 1px solid rgba(138, 102, 66, 0.18);
+}
+.dp-usage-n {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--k-ink);
+  line-height: 1.1;
+}
+.dp-usage-l {
+  margin-top: 2px;
+  font-size: 8px;
+  color: #8d7f6e;
+  line-height: 1.3;
+}
+.dp-usage-list {
+  margin: 0 0 9px;
+  padding: 0;
+  list-style: none;
+}
+.dp-usage-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 9.5px;
+  color: var(--k-ink-soft);
+  border-bottom: 1px dotted rgba(138, 102, 66, 0.16);
+}
+.dp-usage-list b {
+  font-family: ui-monospace, Menlo, monospace;
+  font-weight: 600;
+  color: var(--k-ink);
+}
+.dp-usage-acts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dp-usage-btn {
+  font-family: inherit;
+  font-size: 9.5px;
+  padding: 6px 10px;
+  color: var(--k-ink);
+  background: transparent;
+  border: 1px solid rgba(138, 102, 66, 0.32);
+  cursor: pointer;
+}
+.dp-usage-btn:hover {
+  background: rgba(255, 217, 122, 0.24);
+}
+/* 关掉埋点后这句必须出现 ——
+   关掉了却不知道关掉了，比没关更糟。 */
+.dp-usage-off {
+  font-size: 9px;
+  line-height: 1.5;
+  color: #8d7f6e;
+}

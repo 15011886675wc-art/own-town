@@ -7,6 +7,7 @@ import { qualityOf } from '../scene/quality';
 import { linksOf, busiestSources } from '../scene/streets';
 import { digestOf, feelOf } from '../scene/review';
 import type { TownBuilding } from '../data/types';
+import { ShareRow } from './ShareRow';
 
 /**
  * 我的小镇 —— 所有已封顶项目的落成地，也是「回看」的唯一入口。
@@ -201,7 +202,15 @@ export function TownPanel({
                   </span>
                 </button>
 
-                {isActive && <BuildingRecords b={b} folk={folk} />}
+                {isActive && (
+                  <>
+                    <BuildingRecords b={b} folk={folk} />
+                    {/* 分享入口放在楼展开之后 ——
+                        它需要先看到内容，才可能有「这个值得发出去」的念头。
+                        放在折叠态上等于让用户先猜这楼里有什么。 */}
+                    <ShareRow building={b} />
+                  </>
+                )}
                 {!isActive && <p className="rv-card-line">{q.label}</p>}
               </li>
             );

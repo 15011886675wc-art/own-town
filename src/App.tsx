@@ -15,6 +15,8 @@ import { TownPanel } from './components/TownPanel';
 import { LooseStrip } from './components/LooseStrip';
 import { DoneStrip } from './components/DoneStrip';
 import { DataPanel } from './components/DataPanel';
+import { SharedTownView } from './components/SharedTownView';
+import { readSharedTown } from './scene/share-town';
 import { exportFloorZip, exportBuildingZip, downloadZip } from './data/export';
 import { tierFor, nextTier } from './scene/palette';
 
@@ -101,6 +103,24 @@ type Sheet =
 
 export default function App() {
   const { state, dispatch, tick } = useApp();
+  // 分享链接进来时进入只读视图。
+  //
+  // ⚠ 必须同时监听 hashchange，不能只在挂载时读一次。
+  //
+  // 原因是真实场景里最常见的路径不是「冷启动打开链接」，
+  // 而是「应用已经开着，在别处点了分享链接」——
+  // 那一次跳转只是改了 hash，浏览器**不会重新加载页面**，
+  // 组件不重新挂载，初值就永远不会重算，分享页永远不出现。
+  // 用户点开链接看到的是自己的主屏，会以为链接是坏的。
+  const [shareMode, setShareMode] = useState(
+    () => readSharedTown(window.location.hash) !== null,
+  );
+
+  useEffect(() => {
+    const onHash = () => setShareMode(readSharedTown(window.location.hash) !== null);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
 
@@ -229,6 +249,25 @@ export default function App() {
       : pj.stage === 'topped'
         ? 100
         : Math.min(100, Math.round(((floors - tierMin) / span) * 100));
+
+  // ── 分享链接进来 → 只读页 ──
+  //
+  // 必须在游戏界面之外判断：从分享链接打开的人看到的应该是「别人的一栋楼」，
+  // 而不是自己的空白主屏。如果先渲染主屏再覆盖，他会先看到一栋自己的
+  // 半成品楼，然后才被切换走 —— 那一下让人以为应用出错了。
+  if (shareMode) {
+    return (
+      <SharedTownView
+        onClose={() => {
+          // 关掉分享视图 = 回到自己的应用。
+          // 用 replaceState 而不是 pushState：他从分享链接来，
+          // 按返回键应该回到分享来源，不是回到这个只读页。
+          window.history.replaceState(null, '', window.location.pathname);
+          setShareMode(false);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="game-wrap">

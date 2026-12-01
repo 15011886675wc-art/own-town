@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../data/AppCtx';
+import { UsageBlock } from './UsageBlock';
 import { storageInfo, clearState } from '../data/persist';
 import { download } from '../lib/download';
 import { liveEnds, droppedEnds } from '../scene/loose';
@@ -264,6 +265,10 @@ export function DataPanel() {
       )}
 
       {installed && <p className="dp-installed">已经从主屏幕打开。</p>}
+
+      {/* 使用数据放在最后 —— 它不是「你的笔记」，是「你的使用痕迹」。
+          摆在笔记统计下面，层级对了：先是你写的东西，后是记录你的东西。 */}
+      <UsageBlock />
 
       {/* 分享面板说明只在「已装到主屏」时才有意义 ——
           没装的话系统分享菜单里根本不会出现 Own Town。 */}

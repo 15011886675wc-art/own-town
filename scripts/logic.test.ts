@@ -1253,5 +1253,129 @@ ok('五档立面语言至少 3 种', uniq('facade') >= 3);
 ok('每档都有专属墙面配色', TIERS.every((t) => !!TIER_WALLS[t.id]));
 ok('每档都有专属玻璃配色', TIERS.every((t) => !!TIER_GLASS[t.id]));
 
+// ══════════════════════════════════════════════════════════
+// 埋点 —— 这里守的是硬红线，不是功能
+//
+// 埋点能被信任，全靠「它只记动作名和数字，不记一个字」这一条。
+// 一旦有人的待办标题漏进事件里，这个产品的全部诚实设计就作废了。
+// 所以这些断言必须存在，而且必须能真的抓住泄漏。
+// ══════════════════════════════════════════════════════════
+{
+  // node 里没有 localStorage / window，造一个最小实现。
+  const store = new Map<string, string>();
+  (globalThis as never as { window: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    },
+  };
+
+  const A = await import('../src/data/analytics.ts');
+
+  ok('埋点初始为空', A.readEvents().length === 0);
+  A.track('add_loose', { open: 3 });
+  ok('记一条后长度是 1', A.readEvents().length === 1);
+  const ev = A.readEvents()[0];
+  ok('事件带动作名', ev.e === 'add_loose');
+  ok('事件带时间戳', typeof ev.t === 'number' && ev.t > 1600000000000);
+  ok('事件带结构化数字', ev.m?.open === 3);
+
+  // —— 最重要的一条断言：事件里不存在任何字符串值 ——
+  // 除了动作名 e 之外，任何字段都不能是字符串。
+  // 如果哪天有人往 meta 里塞了 title，这条会立刻失败。
+  const raw = store.get('own-town/events') ?? '';
+  const parsed = JSON.parse(raw) as Array<Record<string, unknown>>;
+  const stringyMeta = parsed.some((x) => {
+    const m = x.m as Record<string, unknown> | undefined;
+    if (!m) return false;
+    return Object.values(m).some((v) => typeof v === 'string');
+  });
+  ok('meta 里不允许出现任何字符串（防止标题泄漏）', !stringyMeta);
+  ok('顶层只允许 e / t / m 三个键',
+    parsed.every((x) => Object.keys(x).every((k) => ['e', 't', 'm'].includes(k))));
+
+  // —— 关掉之后必须立刻停止 ——
+  A.setOptOut(true);
+  ok('关掉埋点后是 opted-out 状态', A.isOptedOut());
+  const before = A.readEvents().length;
+  A.track('add_loose');
+  ok('关掉后不再记录', A.readEvents().length === before);
+  A.setOptOut(false);
+  ok('可以重新开启', !A.isOptedOut());
+
+  // —— 环形缓冲不能无限涨 ——
+  for (let i = 0; i < A.EVENT_CAP + 200; i++) A.track('touch_loose', { days: i % 5 });
+  const cap = A.readEvents().length;
+  ok('超过上限后会被截断', cap <= A.EVENT_CAP);
+  ok('截断后仍然可用（不是清空）', cap > 100);
+
+  // —— 排序与汇总 ——
+  A.clearEvents();
+  A.track('add_loose'); A.track('add_loose'); A.track('start_loose');
+  const s = A.summarize();
+  ok('汇总统计条数', s.total === 3);
+  ok('汇总按次数降序', s.byEvent[0].e === 'add_loose' && s.byEvent[0].n === 2);
+  ok('汇总数出起个头次数', s.startedCount === 1);
+  ok('只有一天活动', s.activeDays === 1);
+
+  // —— 坏数据不能让汇总崩 ——
+  store.set('own-town/events', '{不是数组');
+  ok('坏 JSON 返回空而不是抛异常', A.readEvents().length === 0);
+  store.set('own-town/events', JSON.stringify([{ x: 1 }, null, { e: 'add_loose', t: 1 }]));
+  ok('过滤掉不成形的条目', A.readEvents().length === 1);
+  A.clearEvents();
+
+  delete (globalThis as never as { window?: unknown }).window;
+}
+
+// ══════════════════════════════════════════════════════════
+// 分享链接 —— 输入来自不可控的地方，必须能被安全地拒绝
+// ══════════════════════════════════════════════════════════
+{
+  const S = await import('../src/scene/share-town.ts');
+
+  const b = {
+    id: 'b1', name: '写一本书', topppedAt: null,
+    startedAt: '2026-11-01', toppedAt: '2026-12-01', floors: 12,
+    records: Array.from({ length: 12 }, (_, i) => ({
+      id: 'f' + i, title: '第 ' + (i + 1) + ' 层', note: '', at: '2026-11-0' + ((i % 9) + 1),
+    })),
+  } as never;
+
+  const enc = S.encodeTown(b);
+  ok('编码结果以 v1 开头', enc.startsWith('v1|'));
+  const back = S.decodeTown(enc);
+  ok('能解回来', !!back);
+  ok('名字保真', back?.name === '写一本书');
+  ok('层数保真', back?.floors === 12);
+  ok('标题保真', back?.titles[0] === '第 1 层');
+  ok('标题数量不超过层数', (back?.titles.length ?? 99) <= (back?.floors ?? 0));
+
+  // —— 分隔符冲突不能错位 ——
+  const tricky = { ...b, name: 'A|B~C' } as never;
+  const rt = S.decodeTown(S.encodeTown(tricky));
+  ok('名字里的分隔符被替换而不是切断字段', rt?.name === 'A｜B～C');
+
+  // —— 恶意 / 损坏输入必须被拒绝，而不是崩 ——
+  ok('空串被拒', S.decodeTown('') === null);
+  ok('版本不对被拒', S.decodeTown('v9|a|2026-01-01|3|x') === null);
+  ok('字段不足被拒', S.decodeTown('v1|a|2026-01-01') === null);
+  ok('层数不是数字被拒', S.decodeTown('v1|a|2026-01-01|abc|x') === null);
+  ok('层数为 0 被拒', S.decodeTown('v1|a|2026-01-01|0|x') === null);
+  ok('层数超大被拒（防止画布被撑爆）', S.decodeTown('v1|a|2026-01-01|99999|x') === null);
+  ok('日期格式不对被拒', S.decodeTown('v1|a|不是日期|3|x') === null);
+  ok('标题数超过层数被拒', S.decodeTown('v1|a|2026-01-01|1|a~b~c') === null);
+
+  // —— 超长标题必须被截断，否则链接会被聊天软件切断 ——
+  const longTitle = '很'.repeat(200);
+  const longB = {
+    ...b, floors: 1,
+    records: [{ id: 'f0', title: longTitle, note: '', at: '2026-11-01' }],
+  } as never;
+  const longEnc = S.encodeTown(longB);
+  ok('超长标题被截到 40 字以内', S.decodeTown(longEnc)!.titles[0].length <= 40);
+}
+
 console.log('\n' + (fail === 0 ? '全部通过：' + pass + ' 项' : '失败 ' + fail + ' 项 / 共 ' + (pass + fail) + ' 项'));
 process.exit(fail === 0 ? 0 : 1);
