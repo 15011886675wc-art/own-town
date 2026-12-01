@@ -79,12 +79,22 @@ export function ShareRow({ building }: { building: TownBuilding }) {
       setState('ok');
       setMsg('链接已复制');
     } catch {
-      // 剪贴板在没有用户手势或被策略禁止时会拒绝。
+      // 剪贴板在没有用户手势、非 https、或被策略禁止时会拒绝。
       // 退化成让用户自己复制 —— 而不是静默失败。
+      //
+      // ⚠ 失败也要记一条。
+      // 第一版只在成功时 track，结果「复制在这台设备上根本用不了」
+      // 这种事在数据里完全看不见 —— 而那恰恰是最该被知道的：
+      // 分享是这个产品唯一的扩散路径，它坏在一个机型上等于那批用户全漏掉。
+      track('share_link', { via: 'manual' });
       setState('fail');
       setMsg('复制失败，请长按下方链接');
     }
   };
+
+  // 另一种失败形态：clipboard API 压根不存在（老浏览器 / 非安全上下文）。
+  // 那时候连 catch 都进不去，得先判断有没有这个 API。
+  const hasClipboard = typeof navigator !== 'undefined' && !!navigator.clipboard;
 
   return (
     <div className="sh">
@@ -94,7 +104,7 @@ export function ShareRow({ building }: { building: TownBuilding }) {
           {state === 'busy' ? '生成中…' : '发一张图'}
         </button>
         <button className="sh-btn" onClick={doLink}>
-          复制链接
+          {hasClipboard ? '复制链接' : '显示链接'}
         </button>
       </div>
       {msg && (

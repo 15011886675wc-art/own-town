@@ -55,8 +55,13 @@ export interface TrackMeta {
   open?: number;
   /** 当前楼层数 */
   floors?: number;
-  /** 用了哪个功能：起个头 / 直接做 */
-  via?: 'start' | 'direct';
+  /**
+   * 渠道 / 用了哪个入口。
+   * 'manual' = 剪贴板不可用，链接是让用户自己长按复制的。
+   * 这个值存在的意义：如果大部分 share_link 都是 manual，
+   * 说明分享在这个环境里对一半人是坏的 —— 那是个真问题。
+   */
+  via?: 'start' | 'direct' | 'manual';
 }
 
 export interface TrackEntry {
