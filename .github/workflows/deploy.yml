@@ -1,0 +1,60 @@
+name: Deploy to GitHub Pages
+
+# 什么时候自动部署：
+# 推送到 main 就跑一次。也可以在 Actions 页面手动点「Run workflow」。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只允许一个部署在跑。
+# cancel-in-progress: false —— 部署到一半被取消会留下半个站点，
+# 宁可排队等前一个跑完。
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # 部署前先跑全部检查。
+      # 这一步存在的意义：宁可在 CI 里失败，也不要让一个白屏版本上线 ——
+      # 用户装到主屏之后，看到的是一个打不开的图标。
+      - name: 约束与逻辑自检
+        run: npm run check && npm run test
+
+      # base 必须是 /<仓库名>/ —— 项目站点的地址就是这个前缀。
+      # 写死 '/' 会让所有资源 404（见 vite.config.ts 注释）。
+      - name: 构建（子路径）
+        run: npm run build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
