@@ -3,6 +3,7 @@ import type { AppState } from './types';
 import { initialState } from './seed';
 import { reducer, type Action } from './store';
 import { loadState, saveState } from './persist';
+import { readShareFromUrl, parseShared, stripShareParams } from '../scene/share';
 
 interface Ctx {
   state: AppState;
@@ -88,6 +89,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, 1600);
     return () => window.clearInterval(id);
   }, [autoAdvance]);
+
+  // ── 分享面板捕捉 ──
+  //
+  // 用户从任何应用分享一句话到 Own Town 时，系统会把应用以
+  // ?st=标题&sx=正文&su=链接 打开（参数名见 manifest 的 share_target）。
+  // 这里在挂载时读一次，转成一条「悬着的事」，然后把参数从地址栏抹掉。
+  //
+  // ── 为什么必须抹掉 ──
+  // 参数留在 URL 上，用户刷新一次就会再记一条重复的待办。
+  // 而且真正的待办里出现重复条目是最伤信任的一类 bug ——
+  // 用户会开始怀疑「它到底记了几遍」。
+  //
+  // ── 为什么用 ref 而不是 state 做闸门 ──
+  // StrictMode 下 effect 会跑两次。用 state 做闸门时第二次跑之前
+  // state 还没更新，会记两条。ref 是同步的，能在第一次就锁住。
+  const shareHandled = useRef(false);
+  useEffect(() => {
+    if (shareHandled.current) return;
+    shareHandled.current = true;
+
+    const raw = readShareFromUrl(window.location.search);
+    if (!raw) return;
+
+    const payload = parseShared(raw);
+    // 无论解析成功与否都要清参数 —— 否则刷新会反复处理同一份垃圾
+    stripShareParams();
+    if (!payload) return;
+
+    dispatch({ type: 'addLoose', title: payload.title, note: payload.note });
+  }, []);
 
   // ── 自动保存 ──
   //

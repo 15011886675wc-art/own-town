@@ -3003,3 +3003,22 @@ pre.dump {
   border: 1px solid #3a332a;
   cursor: pointer;
 }
+
+/* 分享面板说明：只有装到主屏后才出现 */
+.dp-share {
+  padding: 8px 10px;
+  font-size: 10px;
+  line-height: 1.65;
+  color: var(--k-ink-soft);
+  background: rgba(143, 166, 106, 0.1);
+  border-left: 3px solid #8fa66a;
+}
+.dp-share b {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+  color: var(--k-ink);
+}
+.dp-share p {
+  margin: 0;
+}

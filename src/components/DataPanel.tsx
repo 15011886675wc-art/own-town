@@ -253,6 +253,18 @@ export function DataPanel() {
 
       {installed && <p className="dp-installed">已经从主屏幕打开。</p>}
 
+      {/* 分享面板说明只在「已装到主屏」时才有意义 ——
+          没装的话系统分享菜单里根本不会出现 Own Town。 */}
+      {installed && (
+        <div className="dp-share">
+          <b>从别处直接分享进来</b>
+          <p>
+            在任何一个应用里看到一句话，点「分享」→ 选 Own Town，
+            它会直接变成一件悬着的事。不用先打开应用。
+          </p>
+        </div>
+      )}
+
       {/* 字节数挪到这里：它是技术指标，只对想确认「真的写进去了」的人有用。
           放在正文里会让人盯着一个 3.6 KB 怀疑人生。 */}
       <p className="dp-bytes">

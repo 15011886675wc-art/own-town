@@ -40,6 +40,7 @@ import { digestOf, feelOf } from '../src/scene/review.ts';
 import { looseDigest, prioritize, heatOf, heatLabel, heatSize, daysSince } from '../src/scene/loose.ts';
 import { dayEvidence, isToday, doneLabel } from '../src/scene/days.ts';
 import { needsStarting, clockText, finishLine, abortLine } from '../src/scene/starting.ts';
+import { parseShared, readShareFromUrl, isJustUrl, hostOf, truncate } from '../src/scene/share.ts';
 import {
   CONNECTORS,
   connectorFor,
@@ -1082,6 +1083,57 @@ console.log('\n[20m] 两分钟起步：不催、不验收、不制造失败感')
     '起个头之后「起个头」入口仍然存在',
     needsStarting(daysSince(afterStart.loose[0].touchedAt, new Date().toISOString())) === true,
   );
+}
+
+console.log('\n[20n] 分享面板：想法出现那一刻就要能接住');
+
+{
+  // ── 拆分：第一行是标题，其余是备注 ──
+  // 分享一段两三百字的文字时，把它整个塞进标题会让主屏那条带子变成一堵墙。
+  // 第一行通常是用户自己的概括或文章标题，那正是「件事」。
+  const a = parseShared({ text: '给房东发邮件\n问一下押金什么时候退' });
+  ok('第一行当标题', a?.title === '给房东发邮件', a?.title);
+  ok('其余进备注', a?.note === '问一下押金什么时候退', a?.note);
+
+  // ── 空行和分隔线被丢掉 ──
+  const b = parseShared({ text: '\n\n买牛奶\n\n---\n\n顺便买鸡蛋\n' });
+  ok('丢掉空行和分隔线', b?.title === '买牛奶', b?.title);
+  ok('备注里也没有分隔线', !b?.note.includes('---'), b?.note);
+
+  // ── 分享网页：title 优先，url 进备注 ──
+  const c = parseShared({ title: '一篇文章的标题', text: '摘要', url: 'https://example.com/x' });
+  ok('分享网页时用页面标题', c?.title === '一篇文章的标题', c?.title);
+  ok('URL 存进备注', c?.note.includes('https://example.com/x'), c?.note);
+
+  // ── 只有 URL：用域名当标题 ──
+  // 让用户看到一条没名字的事，比给它一个域名差得多。
+  const d = parseShared({ url: 'https://www.example.com/some/path' });
+  ok('只有链接时用域名当标题', d?.title === 'example.com', d?.title);
+  ok('去掉了 www.', !d?.title.includes('www.'), d?.title);
+
+  // ── 全空：不是有效分享，调用方什么都不做 ──
+  ok('全空返回 null', parseShared({}) === null);
+  ok('只有空白也返回 null', parseShared({ text: '   \n  \n' }) === null);
+
+  // ── 应用签名尾巴要被清掉 ──
+  // 这类尾巴在分享文本里极其常见，留着会让每条待办都拖一条广告。
+  const e = parseShared({ text: '回电话\n\nSent from my iPhone' });
+  ok('清掉 iPhone 签名', !e?.note.includes('Sent from my iPhone'), e?.note);
+  const f = parseShared({ text: '回电话\n发送自我的 iPhone' });
+  ok('清掉中文签名', !f?.note.includes('发送自'), f?.note);
+
+  // ── 截断 ──
+  const long = '一'.repeat(200);
+  const g = parseShared({ text: long });
+  ok('标题截到 60 字以内', (g?.title.length ?? 0) <= 60, String(g?.title.length));
+  ok('截断带省略号', g?.title.endsWith('…') === true, g?.title.slice(-3));
+
+  // ── 地址栏参数 ──
+  ok('没有参数时返回 null（正常打开不算分享）', readShareFromUrl('') === null);
+  ok('有 st 参数时返回', readShareFromUrl('?st=标题') !== null);
+  const r = readShareFromUrl('?st=%E4%B9%B0%E7%89%9B%E5%A5%B6&sx=%E9%A1%BA%E4%BE%BF');
+  ok('中文参数正确解码', r?.title === '买牛奶', r?.title);
+  ok('正文参数正确解码', r?.text === '顺便', r?.text);
 }
 
 console.log('\n[21] 笔记软件接入：清单完整、状态诚实、不假装能连');
