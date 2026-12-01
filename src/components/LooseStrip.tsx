@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { useApp } from '../data/AppCtx';
+import { looseDigest, prioritize, heatOf, heatLabel, daysSince, type Heat } from '../scene/loose';
+
+/**
+ * 悬着的事 —— 主界面上一条永远看得见的带子。
+ *
+ * ── 为什么它不在弹窗里 ──
+ * 这个应用存在的理由：ADHD 的问题是「看不见就等于不存在」。
+ * 一件藏在菜单里、需要用户主动点开才看得到的事，
+ * 对这类用户等于不存在 —— 而所有清单类工具都死在这里。
+ * 所以它必须一直在主屏，删不掉、关不掉、滚不走。
+ *
+ * ── 为什么只显示最久的那一件 ──
+ * 显示「你有 12 件事」会让人看不过来然后关掉应用，第二周就不敢打开。
+ * 一次只给一件事，给出「现在动这一个」的明确指向，
+ * 其余的收在「还有 N 件」里，需要时才展开 —— 这是刻意的聚焦。
+ *
+ * ── 为什么一行只有一个主操作 ──
+ * 这块存在的唯一价值，是让人决定「下一件事碰哪个」。
+ * 三个等权按钮把这个决定摊平了：它不帮人选，只是把所有选项摆出来。
+ * 而且「做完」和「划掉」性质相反（一个推进、一个不可逆地丢弃），
+ * 相邻摆着最容易误触 —— 现在是两段式：上排信息，下排动作，
+ * 主操作在最左，破坏性的在最右，中间隔着间隔。
+ *
+ * ── 为什么每个动作都不超过一个词 ──
+ * 「碰一下」「做完」是无成本动作：不用填表、不用选分类、不用设时间。
+ * 任何需要思考超过 2 秒的操作，在这个产品里都算失败。
+ */
+
+const HEAT_CLASS: Record<Heat, string> = {
+  fresh: 'le-fresh',
+  warm: 'le-warm',
+  stale: 'le-stale',
+  rotten: 'le-rotten',
+};
+
+export function LooseStrip() {
+  const { state, dispatch } = useApp();
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [open, setOpen] = useState(false);
+
+  // 用真实墙上时间，不用 state.clock。
+  //
+  // 之前这里用 state.clock，理由写在注释里：「这个应用没有持久化，
+  // 时间全部由 store 的 clock 推进」。那个理由现在不成立了 ——
+  // 应用已经有持久化，而且装载时会把 clock 校准到真实现在。
+  // 待办的 createdAt/touchedAt 也都改成了真实时间，
+  // 所以这里必须跟着用真实时间，否则「搁了几天」会算错
+  // （刚记下的事会显示成几天前）。
+  //
+  // 每次渲染取一次 now：这个组件只在数据变化时重渲染，
+  // 不需要为了分钟级的精度去做定时器。
+  const now = new Date().toISOString();
+  const d = looseDigest(state.loose, now);
+
+  // 平铺，不再「只显示一件 + 其余折叠」。
+  //
+  // 之前的设计理由是「一次只给一件事，避免看不过来」——
+  // 那是过度保护：人手上通常就 3-5 件事，平铺三件一眼就扫完了。
+  // 反而把 2 件藏在「还有 2 件」后面，违背了这个产品唯一的立身之本
+  // ——「看不见就等于不存在」。要藏的应该是几十件的那种堆积，
+  // 不是正常的三个待办。
+  //
+  // 所以：直给前三件（搁最久的在最上），超出的才折叠。
+  const allOpen = prioritize(state.loose.filter((e) => !e.doneAt), now);
+  const shown = allOpen.slice(0, 3);
+  const overflow = allOpen.slice(3);
+
+  const submit = () => {
+    const t = draft.trim();
+    if (!t) {
+      setAdding(false);
+      return;
+    }
+    dispatch({ type: 'addLoose', title: t, note: '' });
+    setDraft('');
+    setAdding(false);
+    setOpen(false);
+  };
+
+  return (
+    <div className={`le-strip ${d.tone === 'calm' ? '' : `le-tone-${d.tone}`}`}>
+      {/* 可滚动区：条目多了就自己滚，绝不把下面的「记一件事」和
+          「加盖」顶出屏幕。这一块的高度是有预算的 ——
+          它一旦无限长，用户每次要干活都得先滑一下。 */}
+      <div className="le-main">
+      {/* 标题行：名字 + 计数 + 折叠入口 */}
+      <div className="le-head">
+        <span className="le-head-name">悬着的事</span>
+        {d.open > 0 && <span className="le-head-count">{d.open}</span>}
+        {overflow.length > 0 && (
+          <button className="le-more" onClick={() => setOpen((v) => !v)}>
+            {open ? '收起' : `还有 ${overflow.length} 件`}
+          </button>
+        )}
+      </div>
+
+      {/* 一句话概括：语气随搁置时长升级 */}
+      <p className="le-line">{d.line}</p>
+
+      {/* 直给前三件。每件两段式：上排信息，下排动作。 */}
+      {[...shown, ...(open ? overflow : [])].map((e) => (
+        <div key={e.id} className={`le-item ${HEAT_CLASS[heatOf(e, now)]}`}>
+          <div className="le-row-top">
+            <span className="le-dot" aria-hidden />
+            <span className="le-title">{e.title}</span>
+            <span className="le-age">
+              {heatLabel(heatOf(e, now), daysSince(e.touchedAt, now))}
+            </span>
+          </div>
+          <div className="le-row-act">
+            <button
+              className="le-act le-act-main"
+              title="我还没忘 —— 刷新它的最后动作时间"
+              onClick={() => dispatch({ type: 'touchLoose', id: e.id })}
+            >
+              碰一下
+            </button>
+            <button
+              className="le-act le-act-done"
+              onClick={() => dispatch({ type: 'finishLoose', id: e.id })}
+            >
+              做完
+            </button>
+            <button
+              className="le-act le-act-drop"
+              title="这件事不用做了"
+              onClick={() => dispatch({ type: 'dropLoose', id: e.id })}
+            >
+              划掉
+            </button>
+          </div>
+        </div>
+      ))}
+
+      </div>
+
+      {/* 记录入口常驻：捕捉这件事必须零成本，不能先点「新建」再填表。 */}
+      {adding ? (
+        <input
+          className="le-input"
+          autoFocus
+          value={draft}
+          placeholder="一句话，比如：给房东发邮件"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') submit();
+            if (e.key === 'Escape') {
+              setDraft('');
+              setAdding(false);
+            }
+          }}
+          onBlur={submit}
+        />
+      ) : (
+        <button className="le-add" onClick={() => setAdding(true)}>
+          <span className="le-add-plus" aria-hidden>
+            +
+          </span>
+          记一件事
+        </button>
+      )}
+    </div>
+  );
+}

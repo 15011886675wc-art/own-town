@@ -1,0 +1,2673 @@
+/* ════════════════════════════════════════════════════════════
+   Own Town · 开罗游戏风（Kairosoft）× 星之海光影
+   ────────────────────────────────────────────────────────────
+   规则出处见 src/scene/palette.ts 顶部：
+     K1 主场景占满，UI 只有上下两条窄栏
+     K2 等距三面箱体
+     K3 圆角 + 厚描边 + 内高光，奶油面板 + 深棕描边
+     K4 数值用胶囊进度条
+   ════════════════════════════════════════════════════════════ */
+
+@import '@fontsource/press-start-2p/400.css';
+@import '@fontsource/silkscreen/400.css';
+
+:root {
+  --k-cream: #f6e7c4;
+  --k-cream-2: #fff8e6;
+  --k-cream-3: #efe0b8;
+  --k-line: #4a3222;
+  --k-line-soft: #8a6642;
+  --k-amber: #e8a83c;
+  --k-amber-d: #c9801f;
+  --k-gold: #ffd97a;
+  --k-gold-d: #d8a848;
+  --k-red: #c2553f;
+  --k-green: #5c9a4e;
+  --k-blue: #4a6f96;
+  --k-ink: #4a3222;
+  --k-ink-soft: #7a5c3c;
+  --k-shadow: #b8916a;
+
+  font-family: 'Silkscreen', ui-rounded, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    system-ui, sans-serif;
+  color: var(--k-ink);
+  background: #2b2620;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+html,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+/* ══════════════════════════ 主布局（K1） ══════════════════════════ */
+
+.game-wrap {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  background: repeating-linear-gradient(45deg, #2b2620 0 12px, #302a23 12px 24px);
+}
+
+/* 一个外框装下场景 + 操作区：中间不再露出背景条纹（那会读成仪表盘） */
+.game-frame {
+  border: 4px solid var(--k-line);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 2px #1d1914,
+    0 7px 0 #8a6642,
+    0 16px 34px rgba(0, 0, 0, 0.5);
+  background: var(--k-cream-2);
+}
+
+.game-stage {
+  position: relative;
+  width: 100%;
+  /* 高度由 App 按「逻辑画布比例」inline 给出（竖屏更高），
+     这里不再写 aspect-ratio，否则手机上画布会被压扁。 */
+  overflow: hidden;
+  background: #8ab5c9;
+}
+
+.scene-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ══════════════════════════ 顶部窄栏 ══════════════════════════ */
+
+.k-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, rgba(74, 50, 34, 0.72) 0%, rgba(74, 50, 34, 0) 100%);
+}
+
+.k-burger {
+  flex: 0 0 auto;
+  /* 42 → 36：顶栏总宽只有 320，四个元素抢位置时
+     最先该让的是这个纯装饰性的方按钮。 */
+  width: 36px;
+  height: 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border: 3px solid var(--k-line);
+  border-radius: 10px;
+  background: var(--k-gold);
+  box-shadow:
+    inset 0 -3px 0 var(--k-gold-d),
+    0 3px 0 var(--k-line);
+  cursor: pointer;
+  padding: 0;
+}
+.k-burger:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 -3px 0 var(--k-gold-d), 0 0 0 var(--k-line);
+}
+.k-burger span {
+  display: block;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--k-ink);
+}
+
+.k-top-mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.k-top-name {
+  /* 13 → 12：实测「Own Town MVP」在 13px 下需要 106px，
+     而顶栏分配给它的空间是 96px，会被截成「Own Town M…」。
+     12px 需要约 98px，刚好放得下。
+     字号保到「项目名完整可见」，比保「字大」重要得多 ——
+     一个显示不全的标题会让整个界面读起来像没排完。 */
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff6e0;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-top-stage {
+  font-size: 10px;
+  color: #ffe0a0;
+}
+
+.k-top-medal {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  /* 122px → 约 74px。
+     实测顶栏 320px 里，这个胶囊独占 122px，而项目名只分到 41px，
+     「Own Town MVP」被截成「Own…」。勋章是长期成就，
+     项目名是「我现在正在干的事」—— 后者才是每天要看的。 */
+  padding: 2px 5px 2px 3px;
+  border: 2px solid var(--k-line);
+  border-radius: 10px;
+  background: var(--k-cream-2);
+  box-shadow: 0 2px 0 var(--k-line);
+}
+.k-top-medal-num {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  font-size: 11px;
+  color: var(--k-ink);
+}
+.k-top-medal-num b {
+  font-size: 14px;
+}
+.k-top-medal-cap {
+  /* 竖排两个字在 320 宽的栏里是奢侈品，去掉；
+     title 属性里仍然写着完整说明，悬停可看。 */
+  display: none;
+}
+
+/* ══════════════════════════ 场景内进度条（K4 / R3） ══════════════════════════ */
+
+/* 进度条：从「浮在场景上的卡片」改成「场景下方的一条窄带」，
+   高度压到 30px 以内，不再遮住建筑。 */
+.k-progress-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 3px solid var(--k-line);
+  background: var(--k-cream-2);
+}
+.k-progress-strip-label {
+  /* 不再 nowrap + 0 0 auto。
+     实测那两条把整行撑成「文字吃掉全部宽度」：
+     进度条容器只剩 51px，40% 的填充只有 16px —— 肉眼根本看不出进度，
+     于是「2 层 / 还差 3 层 / 40%」三个数看着像互相打架。
+     现在允许换行，让条子拿到固定的份额。 */
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 10px;
+  color: var(--k-ink-soft);
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+}
+.k-progress-strip .kbar {
+  /* 条子有保底宽度：它要能读出比例，否则这个控件没有意义 */
+  flex: 1 1 auto;
+  min-width: 72px;
+  height: 12px;
+}
+.k-progress-strip-val {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--k-ink);
+  min-width: 30px;
+  text-align: right;
+}
+
+.kbar {
+  position: relative;
+  height: 16px;
+  border: 3px solid var(--k-line);
+  border-radius: 999px;
+  background: #c97b3c;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.22);
+  padding: 2px;
+  overflow: hidden;
+}
+.kbar-sm {
+  height: 12px;
+}
+.kbar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff3d0;
+  box-shadow: inset 0 2px 0 #fffdf2;
+  transition: width 0.25s steps(6);
+  min-width: 2px;
+}
+.kbar-fill.tone-cream {
+  background: linear-gradient(180deg, #fffaea 0 50%, #ffeec2 50% 100%);
+  box-shadow: inset 0 2px 0 #fffdf2;
+}
+.kbar-fill.tone-gold {
+  background: linear-gradient(180deg, #ffe89a 0 50%, #ffcf5c 50% 100%);
+  box-shadow: inset 0 2px 0 #fffbe0;
+}
+.kbar-fill.tone-green {
+  background: linear-gradient(180deg, #a8e08a 0 50%, #7cc45e 50% 100%);
+  box-shadow: inset 0 2px 0 #e2f8d0;
+}
+
+/* ══════════════════════════ 抽屉菜单（三横线） ══════════════════════════ */
+
+.k-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background: rgba(20, 16, 12, 0.42);
+  cursor: default;
+  z-index: 20;
+}
+
+/* 抽屉浮层必须**脱离 game-stage 的裁切**。
+   game-stage 带 overflow:hidden（画布要裁），抽屉是它的绝对定位子元素，
+   菜单 433px 高、屏幕一矮就有选项掉到 stage 外被裁光 ——
+   只露出前 5 项，楼层清单和勋章陈列直接点不到。
+   改 fixed 后按视口定位，永远完整。 */
+.k-drawer-fixed {
+  position: fixed;
+  z-index: 40;
+}
+.k-drawer-fixed .k-drawer {
+  position: static;
+  width: 236px;
+}
+
+.k-drawer {
+  position: absolute;
+  top: 52px;
+  left: 10px;
+  width: 236px;
+  z-index: 21;
+  padding: 8px;
+  border: 3px solid var(--k-line);
+  border-radius: 14px;
+  background: var(--k-cream-2);
+  box-shadow: 0 5px 0 var(--k-line-soft), 0 10px 22px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.k-drawer-head {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--k-ink-soft);
+  padding: 2px 4px 6px;
+  border-bottom: 2px dashed #d8c9a8;
+  margin-bottom: 2px;
+}
+
+.k-drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 8px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--k-ink);
+  cursor: pointer;
+  font: inherit;
+  box-shadow: none;
+}
+.k-drawer-item:hover {
+  background: #fff2cf;
+  border-color: var(--k-line-soft);
+}
+.k-drawer-item:active {
+  transform: translateY(1px);
+}
+
+.k-drawer-dot {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--k-line);
+  border-radius: 3px;
+}
+
+.k-drawer-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.k-drawer-body b {
+  font-size: 12px;
+}
+.k-drawer-body small {
+  font-size: 9px;
+  color: var(--k-ink-soft);
+}
+
+.k-drawer-arrow {
+  font-size: 14px;
+  color: var(--k-ink-soft);
+}
+
+.k-drawer-sep {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #d8c9a8 0 4px, transparent 4px 8px);
+  margin: 4px 2px;
+}
+
+/* ══════════════════════════ 盖楼输入框（R2） ══════════════════════════ */
+
+.k-build-note {
+  width: 100%;
+  /* 移动端不该出现拖拽缩放手柄（右下角那个斜纹三角）——
+     手指拖不动它，还会让人以为这块能自己拉大。 */
+  resize: none;
+  border: none;
+  border-top: 4px solid var(--k-line);
+  border-radius: 0;
+  background: var(--k-cream-2);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.k-build-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, #f2b95c 0 55%, #e0a03c 55% 100%);
+  border-bottom: 3px solid var(--k-line);
+}
+.k-build-bar-dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--k-line);
+  border-radius: 50%;
+  background: #fff3d0;
+}
+.k-build-bar-title {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 700;
+  color: #4a2c14;
+  letter-spacing: 0.04em;
+}
+.k-build-bar-stage {
+  font-size: 9px;
+  color: #6b4a1e;
+  border: 2px solid #a8761f;
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: #ffeab8;
+}
+
+/* 楼层正文：记录本的核心内容，必须可读。
+   标题一行 + 正文一块，正文用更弱的色但仍要能长时间读。 */
+.k-floorlist-note {
+  margin: 3px 0 4px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #5a4a34;
+  white-space: pre-wrap;
+  word-break: break-word;
+  /* 不截断：记录本里的内容被省略号吃掉就等于丢了 */
+}
+
+.k-build-body {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  background: #fffdf4;
+}
+/* 标题 + 正文两行的竖排容器。
+   按钮在右侧，与整个字段列并排 —— 这样「加盖」永远是同一个大按钮，
+   不会因为多了一行就变成两个小按钮、把主操作拆散。 */
+.k-build-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* 引用出处：一行小胶囊，点了才挂上。
+   它是「引用铺路」的唯一入口 —— 不勾就没有路，所以必须显眼但不要吵。 */
+.k-build-refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.k-build-refs-label {
+  font-size: 10px;
+  color: #8a7a62;
+}
+.k-build-ref {
+  font: inherit;
+  font-size: 10px;
+  padding: 2px 8px;
+  border: 2px solid var(--k-line-soft);
+  border-radius: 999px;
+  background: #fffdf4;
+  color: #7a6a52;
+  cursor: pointer;
+}
+.k-build-ref.is-on {
+  border-color: #b8862a;
+  background: #ffe08a;
+  color: #4a3410;
+  font-weight: 700;
+}
+
+/* 正文框。这是整个应用唯一能写「内容」的地方，
+   所以它必须看起来像一个正经的写字区，而不是顺手加的第二行输入框。 */
+.k-build-note {
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 7px 10px;
+  border: 2px dashed var(--k-line-soft);
+  border-radius: 9px;
+  background: #fffef8;
+  color: var(--k-ink);
+  /* none 而不是 vertical：手机上没有拖拽手柄，那个斜纹三角
+     只是把桌面端的残留带到了移动端；而且它会让「这块能拉大」这个
+     不存在的功能看起来是存在的。 */
+  resize: none;
+  min-height: 44px;
+}
+.k-build-note::placeholder {
+  color: #c0b096;
+}
+.k-build-note:focus {
+  outline: none;
+  border-style: solid;
+  border-color: var(--k-amber-d);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px #ffe08a;
+}
+.k-build-input {
+  /* flex:none —— 它现在在竖排的 .k-build-fields 里，
+     留着 flex:1 会把这一行拉高、挤扁下面的正文框。 */
+  flex: none;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  padding: 9px 11px;
+  border: 3px solid var(--k-line-soft);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--k-ink);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.06);
+}
+.k-build-input::placeholder {
+  color: #b8a88c;
+}
+.k-build-input:focus {
+  outline: none;
+  border-color: var(--k-amber-d);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.06), 0 0 0 3px #ffe08a;
+}
+.k-build-input:disabled {
+  background: #f2ece0;
+  color: #a89a84;
+}
+
+.k-build-send {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0 22px;
+  border: 3px solid var(--k-line);
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffd97a 0 52%, #eaa63a 52% 100%);
+  color: #43280f;
+  /* 厚底：上亮边 + 下暗边 + 落地实影，形成可压的立体键 */
+  box-shadow:
+    inset 0 3px 0 #fff3c4,
+    inset 0 -5px 0 #c17f24,
+    0 4px 0 var(--k-line);
+  cursor: pointer;
+}
+.k-build-send:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.k-build-send:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 3px 0 #fff3c4,
+    inset 0 -5px 0 #c17f24,
+    0 0 0 var(--k-line);
+}
+.k-build-send:disabled {
+  /* 不要整体半透明（会被读成「坏了」）。改成去饱和 + 虚线描边，明确是「待输入」 */
+  background: repeating-linear-gradient(45deg, #e6dcc4 0 6px, #ded2b6 6px 12px);
+  color: #8a7a5e;
+  border-style: dashed;
+  border-color: #a89a7c;
+  box-shadow:
+    inset 0 3px 0 #f2ead6,
+    0 3px 0 #b8a888;
+  cursor: not-allowed;
+}
+
+.k-build-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 10px 10px;
+  background: #fffdf4;
+}
+.k-btn-ghost {
+  font: inherit;
+  font-size: 10px;
+  padding: 5px 12px;
+  border: 2px solid var(--k-line-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--k-ink-soft);
+  cursor: pointer;
+  box-shadow: none;
+}
+.k-btn-ghost:hover {
+  background: #fff2cf;
+  color: var(--k-ink);
+}
+.k-build-done {
+  font-size: 10px;
+  color: var(--k-green);
+}
+
+/* ══════════════════════════ 弹出面板 ══════════════════════════ */
+
+.k-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.k-sheet-layer .k-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  /* 遮罩在面板**下面**。面板层复用了抽屉菜单的 .k-drawer-scrim，
+     而全局 .k-drawer-scrim 带 z-index:20（抽屉里菜单 21 压住它，是对的）。
+     到了面板层，这个 20 反而把 z-index:auto 的 .k-sheet 整个盖住 ——
+     点哪儿都被遮罩吃掉：输入框 focus 不了、按钮点不动。
+     两条都能压过单类选择器：这里 0 + .k-sheet 给 1。 */
+  z-index: 0;
+}
+
+.k-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: min(82vh, 720px);
+  display: flex;
+  flex-direction: column;
+  border: 4px solid var(--k-line);
+  border-radius: 16px;
+  background: var(--k-cream-2);
+  box-shadow: 0 8px 0 #8a6642, 0 20px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.k-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  background: linear-gradient(180deg, #f2b95c 0 55%, #e0a03c 55% 100%);
+  border-bottom: 3px solid var(--k-line);
+}
+.k-sheet-head h2 {
+  margin: 0;
+  font-size: 12px;
+  color: #4a2c14;
+  letter-spacing: 0.05em;
+}
+
+.k-sheet-close {
+  font: inherit;
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--k-line);
+  border-radius: 9px;
+  background: #fff3d0;
+  color: var(--k-ink);
+  cursor: pointer;
+  line-height: 1;
+  box-shadow: none;
+}
+.k-sheet-close:active {
+  transform: translateY(2px);
+}
+
+.k-sheet-body {
+  padding: 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #fdf6e4;
+}
+
+/* ══════════════════════════ 勋章陈列 ══════════════════════════ */
+
+.k-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.k-shelf-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.k-shelf-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: 3px solid var(--k-line);
+  border-radius: 12px;
+  background: #fffdf4;
+  box-shadow: 0 3px 0 var(--k-shadow);
+}
+.k-shelf-item.off {
+  background: #f0e8d8;
+}
+.k-shelf-item.on {
+  background: linear-gradient(180deg, #fffdf4 0%, #fff2cf 100%);
+}
+.k-shelf-label {
+  font-size: 11px;
+  font-weight: 700;
+}
+.k-shelf-need {
+  font-size: 9px;
+  color: var(--k-ink-soft);
+}
+.k-shelf-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 3px solid var(--k-line);
+  border-radius: 12px;
+  background: #fffdf4;
+}
+.k-shelf-caption {
+  font-size: 11px;
+  color: var(--k-ink);
+}
+.k-shelf-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8px;
+  color: var(--k-ink-soft);
+  padding: 0 2px;
+}
+
+/* ══════════════════════════ 楼层清单 ══════════════════════════ */
+
+.k-floorlist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 10px;
+  color: var(--k-ink-soft);
+}
+.k-floorlist-dlall {
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border: 2px solid var(--k-line);
+  border-radius: 8px;
+  background: #fffdf4;
+  color: var(--k-ink);
+  box-shadow: 0 2px 0 var(--k-shadow);
+  cursor: pointer;
+}
+.k-floorlist-dlall:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.k-floorlist-origin {
+  color: #8a6a3c;
+}
+.k-floorlist-dl {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 9px;
+  padding: 3px 7px;
+  border: 2px solid var(--k-line);
+  border-radius: 7px;
+  background: #fffdf4;
+  color: var(--k-ink-soft);
+  cursor: pointer;
+}
+.k-floorlist-dl:active {
+  transform: translateY(1px);
+}
+
+.k-floorlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.k-floorlist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 3px solid var(--k-line);
+  border-radius: 10px;
+  background: #fffdf4;
+  box-shadow: 0 3px 0 var(--k-shadow);
+}
+.k-floorlist-idx {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--k-line);
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffe89a 0 55%, #eaa63a 55% 100%);
+  color: #43280f;
+  font-size: 10px;
+  font-weight: 700;
+}
+.k-floorlist-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.k-floorlist-body b {
+  font-size: 11px;
+}
+.k-floorlist-body small {
+  font-size: 9px;
+  color: var(--k-ink-soft);
+}
+
+/* ══════════════════════════ 旧面板类改写为开罗风 ══════════════════════════ */
+
+.card {
+  border: 3px solid var(--k-line);
+  border-radius: 12px;
+  background: #fffdf4;
+  box-shadow: 0 3px 0 var(--k-shadow);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card h4 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+.card--urgent {
+  border-color: var(--k-red);
+  background: #fff0ea;
+  box-shadow: 0 3px 0 #d8a090;
+}
+.card .meta {
+  font-size: 10px;
+  color: var(--k-ink-soft);
+  line-height: 1.6;
+}
+.hint {
+  font-size: 11px;
+  color: var(--k-ink-soft);
+  line-height: 1.65;
+  margin: 0;
+}
+.meta {
+  font-size: 10px;
+  color: var(--k-ink-soft);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.section-title {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--k-ink-soft);
+  margin: 2px 0 0;
+}
+.divider {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #d8c9a8 0 4px, transparent 4px 8px);
+}
+
+.notice {
+  border: 3px dashed var(--k-line-soft);
+  border-radius: 12px;
+  background: #fff9e8;
+  padding: 10px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--k-ink-soft);
+}
+
+.future-slot {
+  border: 3px dashed var(--k-line-soft);
+  border-radius: 12px;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 10px;
+  color: #a89a84;
+  background: repeating-linear-gradient(45deg, #f4eee0 0 10px, #f9f4e8 10px 20px);
+}
+
+.pill {
+  display: inline-block;
+  border: 2px solid var(--k-line-soft);
+  border-radius: 999px;
+  background: #fffdf4;
+  padding: 1px 8px;
+  font-size: 9px;
+  color: var(--k-ink-soft);
+  white-space: nowrap;
+}
+.pill.ok {
+  border-color: var(--k-green);
+  color: #33682a;
+  background: #eef7e8;
+}
+.pill.warn {
+  border-color: var(--k-red);
+  color: #8a2f24;
+  background: #fdece8;
+}
+.pill.muted {
+  border-style: dashed;
+  background: #f8f2e4;
+}
+
+/* 通用按钮 */
+button {
+  font: inherit;
+}
+.card button,
+.notice button {
+  font-size: 11px;
+  padding: 5px 10px;
+  border: 3px solid var(--k-line);
+  border-radius: 9px;
+  background: linear-gradient(180deg, #fff2cf 0 55%, #ecd8a8 55% 100%);
+  color: var(--k-ink);
+  box-shadow: 0 3px 0 var(--k-shadow);
+  cursor: pointer;
+}
+.card button:hover:not(:disabled),
+.notice button:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+.card button:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--k-shadow);
+}
+.card button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.card button.primary {
+  background: linear-gradient(180deg, #ffd97a 0 55%, #eeab3c 55% 100%);
+  color: #4a2c14;
+}
+.card button.danger {
+  background: linear-gradient(180deg, #ffd0c4 0 55%, #e89a88 55% 100%);
+  color: #6b1f14;
+  border-color: #7d2a22;
+  box-shadow: 0 3px 0 #c9a49a;
+}
+.card button.ghost {
+  background: transparent;
+  box-shadow: none;
+  border-color: var(--k-line-soft);
+  color: var(--k-ink-soft);
+}
+
+/* 输入框 */
+input,
+textarea,
+select {
+  font: inherit;
+  font-size: 12px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 3px solid var(--k-line-soft);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--k-ink);
+}
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--k-amber-d);
+  box-shadow: 0 0 0 3px #ffe08a;
+}
+
+/* 任务进度条 */
+.bar {
+  height: 12px;
+  border: 3px solid var(--k-line);
+  border-radius: 999px;
+  background: #c97b3c;
+  overflow: hidden;
+  padding: 2px;
+}
+.bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff3d0;
+  transition: width 0.25s steps(5);
+}
+.bar.stopped > i {
+  background: #cfc6b2;
+}
+
+/* 表格 */
+table.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+table.matrix th,
+table.matrix td {
+  border: 2px solid #e0d2b4;
+  padding: 4px 6px;
+  text-align: left;
+}
+table.matrix th {
+  background: #f4ead2;
+  font-weight: 700;
+  font-size: 9px;
+}
+.tick {
+  color: #33682a;
+  font-weight: 700;
+}
+.cross {
+  color: #8a2f24;
+  font-weight: 700;
+}
+
+/* 审计 */
+.audit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.audit li {
+  font-size: 10px;
+  line-height: 1.55;
+  padding-left: 9px;
+  border-left: 3px solid #e0d2b4;
+}
+.audit .who {
+  font-weight: 700;
+}
+
+/* 步骤 */
+.steps {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--k-ink-soft);
+}
+.steps li::marker {
+  color: var(--k-amber-d);
+}
+
+/* 标签页与代码块 */
+.tabs {
+  display: flex;
+  gap: 5px;
+  border-bottom: 2px solid #e0d2b4;
+  padding-bottom: 5px;
+}
+.tabs button {
+  font-size: 10px;
+  padding: 3px 8px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--k-ink-soft);
+}
+.tabs button.on {
+  border-color: var(--k-line);
+  background: #fffdf4;
+  color: var(--k-ink);
+}
+
+pre.dump {
+  margin: 0;
+  background: #3a2f24;
+  color: #f4e6c8;
+  border: 2px solid var(--k-line);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 9px;
+  line-height: 1.5;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 术语 */
+.term {
+  border: none;
+  background: #fff0c8;
+  color: #8a5a15;
+  border-radius: 6px;
+  padding: 0 5px;
+  box-shadow: none;
+  border-bottom: 2px dotted var(--k-amber-d);
+  font-size: 0.95em;
+  cursor: pointer;
+}
+.term-note {
+  display: block;
+  margin-top: 5px;
+  background: #fff8e6;
+  border-left: 4px solid var(--k-amber);
+  border-radius: 0 8px 8px 0;
+  padding: 7px 9px;
+  font-size: 10px;
+  line-height: 1.65;
+  color: #6b4d17;
+}
+
+/* ══════════════════════════ 我的小镇 ══════════════════════════ */
+
+/* 顶栏的小镇入口：跟勋章并排的第二块「真实数字」胶囊 */
+.k-top-town {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px 3px 5px;
+  border: 3px solid var(--k-line);
+  border-radius: 12px;
+  background: var(--k-cream-2);
+  box-shadow: 0 3px 0 var(--k-line);
+  font: inherit;
+  color: var(--k-ink);
+  cursor: pointer;
+}
+.k-top-town:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--k-line);
+}
+/* 三格小楼图标：纯 CSS，不用位图（约束：画布区不用 emoji/位图） */
+.k-top-town-icon {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 14px;
+}
+.k-top-town-icon span {
+  display: block;
+  width: 3px;
+  background: var(--k-amber-d);
+  box-shadow: inset 0 1px 0 var(--k-gold);
+}
+.k-top-town-icon span:nth-child(1) { height: 7px; }
+.k-top-town-icon span:nth-child(2) { height: 12px; }
+.k-top-town-icon span:nth-child(3) { height: 9px; }
+.k-top-town-num {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.k-top-town-cap {
+  font-size: 9px;
+  color: var(--k-ink-soft);
+  line-height: 1;
+}
+
+/* 小镇画布容器：像素画布必须整数倍放大，不能拉伸 */
+.town-wrap {
+  display: flex;
+  justify-content: center;
+  background: #7fb3c9;
+  border: 3px solid var(--k-line);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 2px #fff8e6;
+  /* flex 子项默认会被压缩：面板高度不够时 canvas 被压扁成 219px，
+     等距画面整个变形。给 flex:none 让它保持自身比例，超出的交给滚动。 */
+  flex: none;
+}
+.town-canvas {
+  display: block;
+  /* 宽高比不能写死 —— 由 canvas 的 width/height 属性决定（逻辑像素），
+     显示尺寸由行内 style 的 w*scale 给，两块画布用同一个 scale。
+     之前这里的 max-width: 320px 把小镇钉死在 320px 宽，
+     而工地被 stage 撑到 960px（scale=3）——
+     切过去就像换了个缩小的窗口，这才是「大小不匹配」的根源。
+     max-width:none 是必需的，否则窄屏上 scale 大于 1 时又会被截到 320。 */
+  flex: none;
+  max-width: none;
+  height: auto;
+  image-rendering: pixelated;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.town-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.town-bar-count {
+  font-size: 11px;
+  color: var(--k-ink-soft);
+}
+
+/* 楼列表：每行一栋，点开就是它当年的楼层 */
+.town-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.town-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 3px solid var(--k-line);
+  border-radius: 10px;
+  background: var(--k-cream-2);
+  color: var(--k-ink);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--k-line-soft);
+}
+.town-item:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--k-line-soft);
+}
+.town-item.is-active {
+  background: var(--k-gold);
+  box-shadow: 0 3px 0 var(--k-amber-d);
+}
+.town-item-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+.town-item-meta {
+  font-size: 10px;
+  color: var(--k-ink-soft);
+}
+.town-item.is-active .town-item-meta {
+  color: #6b4d17;
+}
+
+.town-records {
+  margin: 2px 0 8px;
+  padding: 8px 10px;
+  border: 3px solid var(--k-line);
+  border-radius: 10px;
+  background: #fdf6e4;
+}
+.town-records-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--k-ink);
+  margin-bottom: 6px;
+}
+.town-records-folk {
+  font-weight: 400;
+  color: var(--k-ink-soft);
+}
+.town-records-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.town-records-list li {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+}
+.town-record-idx {
+  flex: 0 0 18px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff8e6;
+  background: var(--k-amber-d);
+  border-radius: 5px;
+  padding: 1px 0;
+}
+.town-record-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.town-record-body b {
+  font-size: 11px;
+}
+.town-record-body small {
+  font-size: 10px;
+  color: var(--k-ink-soft);
+  line-height: 1.5;
+}
+.town-record-at {
+  font-size: 9px !important;
+  color: #9a8663 !important;
+}
+
+/* 探索者状态条：任务在小镇里的可读表达 */
+/* 引用路的一句话说明：路是画出来的，必须同时给出人话，
+   否则用户看到凭空多出的土路会以为是装饰。 */
+.town-streets {
+  /* 在回看页里，它是缩进的旁批，不是描边气泡。
+     描边气泡是 App 的空状态提示语；旁批是整理者在页边写的一行字。 */
+  margin: 8px 0 0;
+  padding: 0 0 0 13px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--rv-ink-3);
+  border-left: 1px solid #3a342b;
+  background: none;
+  border-radius: 0;
+}
+
+/* 楼的成色：和画面上的裂缝/亮窗是同一套判定的文字版。
+   不许用「差」「不合格」这类评判词 —— 描述状态，不打分。 */
+.town-quality {
+  margin: 3px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
+  padding-left: 2px;
+}
+.town-quality-good { color: #6b7d3a; }
+.town-quality-mid { color: #8a7648; }
+.town-quality-low { color: #9a6b52; }
+
+.town-explorer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  padding: 6px 9px;
+  border: 3px solid var(--k-line);
+  border-radius: 10px;
+  background: #fff3c8;
+}
+.town-explorer-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--k-amber);
+  box-shadow: 0 0 0 2px #ffe08a;
+  animation: town-explorer-pulse 1.2s ease-in-out infinite;
+}
+@keyframes town-explorer-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+.town-explorer-text {
+  font-size: 10px;
+  line-height: 1.5;
+  color: #6b4d17;
+}
+
+/* ══════════════════════════ 笔记软件接入 ══════════════════════════ */
+
+.connector-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 4px;
+}
+.connector-item {
+  padding: 8px 10px;
+  border: 3px solid var(--k-line);
+  border-radius: 10px;
+  background: var(--k-cream-2);
+}
+.connector-item.is-unavailable {
+  background: #f2ece0;
+  border-style: dashed;
+}
+.connector-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.connector-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--k-ink);
+}
+.connector-badge {
+  flex: 0 0 auto;
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e6ddca;
+  color: #7a6650;
+}
+.connector-limit {
+  margin: 4px 0 0;
+  font-size: 10px;
+  line-height: 1.55;
+  color: var(--k-ink-soft);
+}
+.connector-maps {
+  margin: 4px 0 0;
+  font-size: 9px;
+  color: #9a8663;
+  line-height: 1.5;
+}
+
+/* ══════════════════════════ 回看：标本簿 ══════════════════════════
+
+   为什么这里另起一套视觉，而不是复用 .town-item：
+
+   工地是「正在干活」，回看是「翻旧账」。两者不该长得一样 ——
+   工地要热（暖黄、粗描边、像素感），回看要静（暗底、细线、书页感）。
+   一个应用里两套语气不是分裂，是分工：一个让你想动手，一个让你想坐下。
+
+   视觉语言取自「标本簿」：每栋楼是一张贴在暗色台面上的卡，
+   左边一条 3px 的色条是它的质感（扎实/一半/偏薄/空壳），
+   右边留白给名字。没有圆角、没有阴影模糊 —— 纸和台面都是硬的。
+
+   配色刻意压到近乎黑白，只让成色条与楼层底色带颜色：
+   回看页的颜色越少，那几条颜色才越有信息量。
+   ══════════════════════════════════════════════════════════════════ */
+
+.rv {
+  /* 局部变量：只作用于回看页，不污染工地那套 --k-* */
+  --rv-void: #14120f;
+  --rv-paper: #1c1916;
+  --rv-rule: #2e2a24;
+  --rv-ink: #e8e0cf;
+  --rv-ink-2: #a89d88;
+  --rv-ink-3: #6d6455;
+  --rv-amber: #d9a441;
+  --rv-good: #8fa66a;
+  --rv-mid: #c8a05a;
+  --rv-thin: #b5825e;
+  --rv-bare: #8d7f6e;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 13px 18px;
+  background: var(--rv-void);
+  border: 1px solid var(--rv-rule);
+  color: var(--rv-ink);
+  /* 书页感靠字体，不靠圆角：中文用宋体，数字用等宽。
+     字体栈要一路铺到正文的每一个元素上 —— 只写在容器上，
+     子元素里的 <b>/<span> 会各自回退到系统 UI 字体，
+     实测正文就变回无衬线，整页的书感掉一半。 */
+  font-family: 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC',
+    'Noto Serif CJK SC', 'STSong', SimSun, serif;
+  font-synthesis: none;
+  /* 细密纸纹：两束极淡的对角线，模拟书页纤维。只在暗底上成立 */
+  background-image:
+    repeating-linear-gradient(
+      78deg,
+      rgba(255, 255, 255, 0.012) 0 1px,
+      transparent 1px 4px
+    ),
+    repeating-linear-gradient(
+      -4deg,
+      rgba(255, 255, 255, 0.008) 0 1px,
+      transparent 1px 7px
+    );
+}
+
+/* 回看是一个**整页**，不是弹窗。
+   之前它挂在 .k-sheet 里（橙色标题条 + 圆角 + 投影），
+   一页标本簿被装进 iOS 式窗口，两种气质互相打掉。
+   这里给它自己的层：铺满视口，自己管滚动，自己管页眉。 */
+.rv-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  background: #0b0908;
+  /* 整页自己滚 —— 内容再长也不会被裁在半句话上 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rv {
+  width: 100%;
+  max-width: 560px;
+  min-height: 100%;
+  border: 0;
+}
+
+/* 回看页里每个子元素都强制继承衬线字体。
+   <button>、<b>、<small> 在浏览器里不继承 font-family，
+   不显式写就会各自回退到系统 UI 字体（实测正文变无衬线，
+   一页里两种字体混排，书感全丢）。
+
+   注意选择器只能是 .rv *，不能写成 .rv, .rv * ——
+   .rv 也在选择器列表里，会被这条 inherit 一起覆盖掉，
+   于是 .rv 从父级继承了根元素的 Silkscreen，
+   上面那条宋体栈永远不生效（实测计算值就是 Silkscreen）。 */
+.rv * {
+  font-family: inherit;
+}
+
+/* 但数字与时间戳必须是等宽 —— 它们在窄列里要对齐，
+   衬线体的数字宽度不齐，一列时间会看起来歪。
+   这条要写在上面那条之后，否则被 inherit 覆盖。 */
+.rv .rv-count,
+.rv .rv-card-meta,
+.rv .rv-rec-idx,
+.rv .rv-rec-at {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+/* ── 摘要：打开先给一句结论 ── */
+.rv-head {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--rv-rule);
+}
+/* 页眉三段：卷号 / 题名 / 计数。
+   档案的页眉就是这个结构 —— 一个编号、一个题、一个量。
+   之前只有「题名 + 计数」两段右对齐，读起来像 App 的 header。 */
+.rv-mast {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+}
+.rv-folio {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--rv-ink-3);
+  white-space: nowrap;
+}
+.rv-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  line-height: 1;
+  color: var(--rv-ink);
+  /* 页眉现在有卷号、题名、计数三段，题名两侧不再需要短横装饰 ——
+     装饰多了就变列表页。只保留一个细节：字距拉开，宋体在大字距下
+     有篆书式的呼吸感，这是这一页的题字。 */
+  white-space: nowrap;
+}
+.rv-count {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--rv-ink-3);
+  white-space: nowrap;
+}
+.rv-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  /* 条间距要略大于行高，否则四条摘要会糊成一段 */
+  gap: 8px;
+}
+.rv-note {
+  position: relative;
+  padding-left: 15px;
+  /* 13px 是宋体在暗底上的下限：12px 的宋体笔画会糊成灰条，
+     实测正文看起来像细黑体，「书」的味道就没了。 */
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--rv-ink-2);
+}
+/* 每条摘要前一个小方点 —— 不是项目符号，是「标记」 */
+.rv-note::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.62em;
+  width: 4px;
+  height: 4px;
+  background: var(--rv-ink-3);
+}
+/* 需要你看一眼的那条（空壳点名）。
+   之前用一条 2×14px 的竖线代替方点，本意是「拎出来」，
+   但在截图里它读成了「|」（像是打字光标或者残留字符），
+   和上面那条的▪并排时像两个不同层级的 bug。
+   现在统一成同一套标记（方点），靠颜色和一条左侧长边框区分层级 ——
+   语法一致，层级仍然清楚。 */
+.rv-note-warn {
+  color: #e0c48b;
+  padding-left: 18px;
+  border-left: 2px solid var(--rv-mid);
+  margin-left: -1px;
+}
+.rv-note-warn::before {
+  background: var(--rv-mid);
+}
+
+/* ── 图版：不是卡片，是贴在页上的一张图 ──
+   .town-wrap 原本是米黄 3px 描边 + 12px 圆角的卡片，
+   套在整页里像 App 的插图位。档案里的图版特征是：
+   纸边（不是圆角）、略歪（手工贴的）、旁边有编号和图注。 */
+/* 顶部工具条：一整页需要「合上」这个动作，不需要弹窗的 ✕ */
+.rv-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 2px;
+}
+.rv-close {
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  padding: 3px 0;
+  color: var(--rv-ink-3);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  cursor: pointer;
+}
+.rv-close:hover {
+  color: var(--rv-amber);
+  border-bottom-color: var(--rv-amber);
+}
+.rv-folio-top {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--rv-ink-3);
+  opacity: 0.7;
+}
+
+/* ── 图例 ──
+   没有图例的图版只是插画。这一栏把「图上的编号」和「卡片的编号」
+   缝在一起：同一枚牌子、同一条色键，读者不用猜。
+   排成两列网格 —— 楼多的时候图例不会变成第二个列表。 */
+.rv-legend {
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  list-style: none;
+  /* 一列，不是两列。三栋楼时两列网格排成 2+1，
+     读者会把「前两个一类、第三个另一类」读成语义分组，
+     而它们本来是平级的。一列永远不会有这个误解。 */
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-top: 1px solid var(--rv-rule);
+}
+.rv-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.rv-legend-no {
+  min-width: 14px;
+  padding: 1px 2px 0;
+  font-size: 9px;
+}
+/* 色块：图例的键。
+   .rv-spine-* 原本是给 3px 竖条用的（靠 align-self:stretch 撑高），
+   套在 7×7 方块上高度会塌成 0，实测 backgroundImage 是 none ——
+   三种成色在图例里全都看不见。所以这里显式给尺寸和三种画法：
+     扎实 = 实心方块
+     一半 = 方块的右半格留空（半填充）
+     偏薄 = 细横线两条
+     空壳 = 45° 断续斜纹
+   形状差异比色差可靠 —— 在 7px 上靠明度区分一定会糊。 */
+.rv-legend-swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+}
+.rv-legend-swatch.rv-spine-rich {
+  background: var(--rv-good);
+}
+.rv-legend-swatch.rv-spine-mixed {
+  background: linear-gradient(
+    to right,
+    var(--rv-mid) 0 4px,
+    transparent 4px 8px
+  ),
+  linear-gradient(to bottom, var(--rv-mid) 0 2px, transparent 2px 4px,
+    var(--rv-mid) 4px 6px, transparent 6px 8px);
+}
+.rv-legend-swatch.rv-spine-light {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--rv-thin) 0 1px,
+    transparent 1px 3px
+  );
+}
+.rv-legend-swatch.rv-spine-empty {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--rv-bare) 0 1px,
+    transparent 1px 3px
+  );
+}
+.rv-legend-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--rv-ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-legend-grade {
+  flex: none;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+
+.rv-plate {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.rv-plate .town-wrap {
+  border: 1px solid #2b2620;
+  border-radius: 0;
+  box-shadow: none;
+  /* 极轻微的旋转：手工贴上去的图不会完全水平。
+     0.18deg 是最小可见值 —— 再大就读成「页面歪了」。 */
+  transform: rotate(-0.18deg);
+}
+.rv-plate-cap {
+  margin-top: 6px;
+  padding-left: 2px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--rv-ink-3);
+  border-top: 1px solid var(--rv-rule);
+  padding-top: 5px;
+}
+
+/* ── 楼：标本卡 ── */
+.rv-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  /* 卡片之间只留 1px 缝，让整列读作「一叠纸」而不是「一堆卡片」 */
+  background: var(--rv-rule);
+  border: 1px solid var(--rv-rule);
+}
+.rv-card {
+  background: var(--rv-paper);
+  /* 展开的那张浮起来一点点 —— 用亮度，不用阴影 */
+  transition: background 120ms linear;
+}
+.rv-card.is-open {
+  background: #232019;
+}
+.rv-card-btn {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rv-card-btn:focus-visible {
+  outline: 2px solid var(--rv-amber);
+  outline-offset: -2px;
+}
+
+/* 质感条：3px，卡片最左侧，和右边缘齐平于卡片高度 */
+.rv-spine {
+  flex: none;
+  width: 3px;
+  align-self: stretch;
+}
+.rv-spine-rich { background: var(--rv-good); }
+.rv-spine-mixed { background: var(--rv-mid); }
+.rv-spine-light { background: var(--rv-thin); }
+/* 空壳：不是实色，是断续的 —— 一眼看出「这里不连续」 */
+.rv-spine-empty {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--rv-bare) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+/* 卡片序号必须和**图版上那块小牌**看起来是同一个东西 ——
+   牌子的画法是「深底 #221c13 + 亮边 #a08e6a + 米白点阵数字」，
+   这里就照搬同一组颜色和同样的方框。
+   之前卡片是灰字、画布是红底牌，两套编号各写各的，
+   读者想把「这张卡」对到「哪栋楼」中间没有任何视觉桥。 */
+.rv-card-no {
+  flex: none;
+  align-self: center;
+  min-width: 15px;
+  padding: 2px 3px 1px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 10px;
+  line-height: 1;
+  color: #ded2b6;
+  background: #221c13;
+  /* 画布上的牌子压在绿草地上，深底自带对比；
+     卡片背面本身就是深色，"深底"这层会消失，只剩白数字浮着。
+     所以这里必须用**外描边**把它从页面上「拿起来」——
+     同一枚牌子，在两种背景上都要读成一块牌。 */
+  box-shadow:
+    inset 0 1px 0 #a08e6a,
+    inset 0 -1px 0 #0f0c08,
+    0 0 0 1px #4a3f2d;
+  text-align: center;
+}
+
+.rv-card-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 11px 10px 10px;
+  min-width: 0;
+}
+.rv-card-name {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--rv-ink);
+  /* 楼名是这一页最该被读到的字 */
+  letter-spacing: 0.03em;
+}
+.rv-card-meta {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--rv-ink-3);
+}
+/* 成色印章：不是按钮，是压上去的一枚小印。
+   放在卡行最右端时它占了「操作位」，读者会当成筛选按钮 ——
+   一颗按钮就把整页从著录条目拽回设置列表。
+   现在它跟在标题后面，无边框、字号略小、微微旋转，
+   读起来是「这件藏品被判定为扎实」，不是「点这里筛扎实的」。 */
+.rv-card-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.rv-seal {
+  flex: none;
+  /* 印章的职责是「一眼判别状态」。小到要靠猜就退化成了装饰 ——
+     9px 时两个汉字糊成一团，现在是 10.5px + 更高的不透明度。 */
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  padding: 2px 6px 1px;
+  white-space: nowrap;
+  /* 压印：细线框 + 极小旋转，像盖在纸上的章 */
+  border: 1px solid currentColor;
+  opacity: 0.9;
+  transform: rotate(-1.2deg);
+}
+.rv-seal-rich { color: var(--rv-good); }
+.rv-seal-mixed { color: var(--rv-mid); }
+.rv-seal-light { color: var(--rv-thin); }
+.rv-seal-empty { color: var(--rv-bare); }
+
+/* 图版二的抬头：跟着图版一的语法走 */
+.rv-plate-cap-2 {
+  margin: 4px 0 0;
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* 折叠时的成色说明：一行，压在名字下面 */
+.rv-card-line {
+  margin: 0;
+  padding: 0 11px 10px 14px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--rv-ink-3);
+}
+
+/* ── 展开：楼层清单 ── */
+.rv-records {
+  padding: 0 0 10px;
+  border-top: 1px solid var(--rv-rule);
+}
+.rv-records-head {
+  padding: 8px 11px 6px 14px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--rv-ink-3);
+}
+.rv-records-folk {
+  color: var(--rv-ink-3);
+}
+.rv-records-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 每一层是一行。三种成色三种底色 —— 这是回看页最核心的信息编码：
+   扫一眼就知道哪几层真记过东西。 */
+.rv-rec {
+  display: flex;
+  gap: 9px;
+  padding: 7px 11px 7px 14px;
+  border-top: 1px solid #262219;
+  border-left: 2px solid transparent;
+}
+.rv-rec-solid {
+  border-left-color: var(--rv-good);
+  background: rgba(143, 166, 106, 0.045);
+}
+.rv-rec-plain {
+  border-left-color: var(--rv-mid);
+  background: rgba(200, 160, 90, 0.03);
+}
+/* 空壳层：底色不留，左侧断续 —— 和画布上「没有窗的墙」是同一件事 */
+.rv-rec-bare {
+  border-left-color: var(--rv-bare);
+  border-left-style: dotted;
+  background: none;
+}
+
+.rv-rec-idx {
+  flex: none;
+  width: 15px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9px;
+  line-height: 1.9;
+  color: var(--rv-ink-3);
+  text-align: right;
+}
+.rv-rec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rv-rec-title {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--rv-ink);
+}
+/* 空壳层的标题压暗：标题本身没有错，但它不是这一层的全部 */
+.rv-rec-bare .rv-rec-title {
+  color: var(--rv-ink-2);
+}
+.rv-rec-note {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--rv-ink-2);
+}
+.rv-rec-at {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  color: var(--rv-ink-3);
+}
+.rv-rec-dot {
+  margin: 0 5px;
+  opacity: 0.5;
+}
+
+/* ── 空态 ── */
+.rv-empty {
+  padding: 26px 14px;
+  text-align: center;
+  border: 1px dashed #322d26;
+}
+.rv-empty p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--rv-ink-2);
+}
+.rv-empty-sub {
+  font-size: 11px !important;
+  line-height: 1.65;
+  color: var(--rv-ink-3) !important;
+}
+.rv-empty-btn,
+.rv-foot-btn {
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  padding: 7px 16px;
+  color: var(--rv-ink);
+  background: transparent;
+  border: 1px solid #3a342b;
+  cursor: pointer;
+}
+.rv-empty-btn {
+  margin-top: 12px;
+}
+.rv-empty-btn:hover,
+.rv-foot-btn:hover {
+  border-color: var(--rv-amber);
+  color: var(--rv-amber);
+}
+.rv-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+/* ══════════════════════════ 小屏 ══════════════════════════ */
+
+@media (max-width: 700px) {
+  .game-wrap {
+    /* 底部安全区：iPhone 的 Home 横条会压住最底下 34px。
+       之前 padding 四边都是 8px，实测最后一行「封顶 · 完工」
+       落在 787px、视口 812px —— 只剩 25px，真机上会被横条盖住。
+       max() 保证：即使 env() 取不到值（桌面/Android/CDP 模拟），
+       也仍有 34px 余量；真机有刘海时取 env() 的更大值。 */
+    padding: 8px 8px max(26px, calc(8px + env(safe-area-inset-bottom, 0px)));
+    gap: 8px;
+  }
+  .k-top-name {
+    /* 这里的字号不是关键 —— 实测 11px 时 scrollWidth 仍是 106，
+       因为 .k-top-name 继承了全站的点阵字体 Silkscreen，
+       它是等宽的、每个字母都比常规字体宽。
+       真正省空间的开关是字距和 letter-spacing：压到 -0.02em
+       能把「Own Town MVP」收进 96px 的格子里。 */
+    font-size: 11px;
+    letter-spacing: -0.05em;
+  }
+  .k-drawer {
+    width: min(236px, calc(100% - 20px));
+  }
+  .k-sheet {
+    max-height: 88vh;
+  }
+  .k-build-input {
+    font-size: 12px;
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════════════
+   悬着的事（.le-*）
+   主屏常驻的一条带子。它和「小镇」是两个不同的东西：
+     小镇 = 我已经做完了什么（过去时的记录）
+     这条带子 = 我还没做什么（现在时的占位）
+   视觉上刻意做得比小镇安静：它要天天看，不能天天喊。
+   只有搁到「放了很久」时才允许用暖色 —— 那是唯一该喊的时候。
+   ══════════════════════════════════════════════════════════════ */
+
+.le-strip {
+  border-top: 3px solid var(--k-line);
+  background: var(--k-cream);
+  padding: 7px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* 不再限高。
+     曾经为了「把加盖留在首屏」给这块封了 176px 上限、让内容内部滚动 ——
+     结果是「标题说 3 件，实际只看得见 2 件」，而唯一的提示是右缘一条
+     很弱的滚动条。这直接违背了这个产品的立身之本：
+     **看不见就等于不存在**，而内滚动正是「看不见」的一种。
+     正确做法是把高度从画布那里要回来（画布 380 → 300，它不产生任何动作），
+     整页只保留一层自然滚动。 */
+}
+
+.le-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  /* 什么都不限。三件的总高由「最多平铺 3 件 + 其余折叠」这条 JS 逻辑保证，
+     这里再加 CSS 限高只会造出第二个滚动轴 —— 那正是 R9 禁止的东西。
+     高度问题应该由布局预算（App.tsx 的 UI_H + 画布让位）解决，
+     不该在这里再糊一层。 */
+}
+
+/* 整条升级：有东西在恶化时，左边加一道竖线当提示。
+   不用背景色变红 —— 那会让整屏变成警报，用户会想关掉它。 */
+.le-strip.le-tone-watch {
+  box-shadow: inset 3px 0 0 var(--k-gold-d);
+}
+.le-strip.le-tone-alarm {
+  box-shadow: inset 3px 0 0 var(--k-rust, #a5462c);
+}
+
+/* 标题行：名字 + 计数 + 「还有 N 件」 */
+.le-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.le-head-name {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--k-ink-soft);
+}
+.le-head-count {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  line-height: 1;
+  padding: 1px 4px;
+  color: var(--k-ink);
+  background: var(--k-cream-3);
+}
+/* 把「还有 N 件」推到标题行最右，不再单独占一行夹在两件事中间 */
+.le-head .le-more {
+  margin-left: auto;
+  align-self: center;
+}
+
+/* 一句话概括。这是整块里字号最大的 —— 一打开先读到它。 */
+.le-line {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--k-ink);
+  letter-spacing: 0.01em;
+}
+
+/* 两段式：上排（点 + 名字 + 多久），下排（三个动作）。
+   之前是一排塞四个东西，在 390pt 屏上按钮只剩 36pt 宽、
+   「做完」和「划掉」紧贴着 —— 一个推进、一个不可逆，
+   摆在隔壁是明确的误触风险。 */
+.le-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px 6px;
+  background: var(--k-cream-2);
+  /* 直角，不是圆角 —— 整个应用的卡片语言里没有圆角 */
+  border: 1px solid var(--k-cream-3);
+}
+
+.le-row-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.le-row-act {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* 按钮行是这块最占高度的地方：每件 51px 里约 24px 是按钮。
+     压 padding 和行高能把整块高度压下来，
+     而画布已经到 MIN_SCENE_H 下限、再压就画不出楼了。 */
+  margin-top: -1px;
+}
+
+.le-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--k-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 搁置状态的圆点。形状一致、只有颜色变 —— 
+   在 6px 的圆上做形状差异看不出来，色才是可靠的。 */
+.le-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--k-cream-3);
+}
+.le-fresh .le-dot { background: #7c9a6a; }
+.le-warm  .le-dot { background: var(--k-gold-d); }
+.le-stale .le-dot { background: var(--k-rust, #a5462c); }
+/* 放很久：空心圈，形状上就和别的不同 */
+.le-rotten .le-dot {
+  background: transparent;
+  border: 1.5px solid var(--k-rust, #a5462c);
+}
+
+.le-age {
+  flex: none;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+  color: var(--k-ink-soft);
+  white-space: nowrap;
+}
+.le-rotten .le-age { color: var(--k-rust, #a5462c); }
+
+/* 动作按钮：全部 2 个字，全部没有边框上的花招。
+   按钮上的字越少，按下去的心理成本越低。 */
+.le-act {
+  flex: none;
+  font-family: inherit;
+  font-size: 9.5px;
+  line-height: 1;
+  padding: 3px 6px;
+  color: var(--k-ink-soft);
+  background: transparent;
+  border: 1px solid var(--k-cream-3);
+  cursor: pointer;
+  letter-spacing: 0.02em;
+}
+/* 「做完」才是这一行的主操作 —— 它是唯一真正推进状态的动作。
+   「碰一下」只是续命（刷新时间戳），不该和它一样重。
+   主次靠**填充**区分，不靠颜色：这个应用的卡片语言里没有人用彩色按钮，
+   突然给一个绿按钮会跳出去。 */
+.le-act-done {
+  color: var(--k-line);
+  background: var(--k-cream-3);
+  border-color: var(--k-line-soft);
+  font-weight: 600;
+}
+.le-act-done:hover {
+  background: var(--k-gold);
+  border-color: var(--k-gold-d);
+}
+/* 「碰一下」是次要动作：无填充，只有描边 */
+.le-act-main {
+  color: var(--k-ink-soft);
+}
+.le-act:hover {
+  border-color: var(--k-line-soft);
+  color: var(--k-ink);
+}
+.le-act-done:hover {
+  border-color: #7c9a6a;
+  color: #4f6b40;
+}
+.le-act-drop:hover {
+  border-color: var(--k-rust, #a5462c);
+  color: var(--k-rust, #a5462c);
+}
+
+.le-more {
+  align-self: flex-start;
+  font-family: inherit;
+  font-size: 10px;
+  padding: 1px 0;
+  color: var(--k-ink-soft);
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed var(--k-line-soft);
+  cursor: pointer;
+}
+.le-more:hover { color: var(--k-ink); }
+
+/* 展开的其余几件：竖排列，行间用极淡的线分开 */
+.le-rest {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+
+/* 记录入口：满宽一行，点开就是输入框。
+   捕捉成本必须接近于零 —— 先点「新建」再选分类的表单，这里是不能有的。 */
+.le-add {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 8px 8px;
+  text-align: left;
+  color: var(--k-ink);
+  /* 描边，不是实底金。
+     一屏只允许一个金色实底 —— 那是「加盖」，这个应用真正的主操作。
+     之前两个同色同权重的大按钮隔着一屏对打（顶上一个「记一件事」、
+     底下一个「加盖」），主次互相抵销，用户不知道该按哪个。 */
+  background: var(--k-cream-2);
+  border: 1px solid var(--k-line-soft);
+  cursor: pointer;
+}
+.le-add-plus {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 700;
+}
+.le-add:hover {
+  background: var(--k-cream-3);
+  border-color: var(--k-line);
+}
+.le-add:hover {
+  border-style: solid;
+  color: var(--k-ink);
+}
+
+.le-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 6px 8px;
+  color: var(--k-ink);
+  background: #fff;
+  border: 1.5px solid var(--k-line);
+  outline: none;
+}
+
+
+/* ══════════════════════════════════════════════════════════════
+   数据面板（.dp-*）
+   目的只有一个：让用户敢把真正重要的事记进来。
+   所以它不摆设置项，只回答「还在吗 / 在哪 / 多大 / 怎么装到主屏」。
+   ══════════════════════════════════════════════════════════════ */
+
+.dp {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 顶部状态：最大的一块，因为这是用户唯一想确认的事 */
+.dp-hero {
+  padding: 10px 12px;
+  background: var(--k-cream-2);
+  border: 1px solid var(--k-cream-3);
+}
+.dp-state {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--k-ink);
+  letter-spacing: 0.02em;
+}
+.dp-when {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--k-ink-soft);
+}
+
+/* 四个数字：等宽，扫一眼就能读完 */
+.dp-stats {
+  display: grid;
+  /* 3 列，不是 4 —— 删掉「数据大小」那一格之后，
+     grid 仍是 4 列会露出一个空白格子，看起来像渲染坏了。 */
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  margin: 0;
+  background: var(--k-cream-3);
+  border: 1px solid var(--k-cream-3);
+}
+.dp-stats > div {
+  padding: 8px 4px;
+  background: var(--k-cream-2);
+  text-align: center;
+}
+.dp-stats dt {
+  font-size: 9px;
+  color: var(--k-ink-soft);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.dp-stats dd {
+  margin: 3px 0 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--k-ink);
+}
+
+/* 说明文字：这段是「敢不敢往里放真东西」的关键，别缩成灰色小字 */
+.dp-note {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--k-ink-soft);
+  background: var(--k-cream);
+  border-left: 3px solid var(--k-gold-d);
+}
+
+.dp-install-btn {
+  width: 100%;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 8px;
+  /* 描边，不是实底金。
+     这个按钮原来占着全卡片唯一的「实心大按钮」位置，
+     而它就在「导出备份」正下方 —— 用户会以为点它就把数据存好了，
+     实际上一份备份都没生成。在「数据」面板里，
+     关于数据的动作（导出）不该被一个装应用的动作抢走主视觉。 */
+  color: var(--k-ink);
+  background: var(--k-cream-2);
+  border: 1px solid var(--k-line-soft);
+  cursor: pointer;
+}
+.dp-install-btn:hover {
+  background: var(--k-cream-3);
+  border-color: var(--k-line);
+}
+.dp-install-hint {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.65;
+  color: var(--k-ink-soft);
+}
+.dp-installed {
+  margin: 0;
+  font-size: 10px;
+  color: #5c7a4a;
+}
+
+/* 危险区：最底部，灰着，不吸引人 */
+.dp-danger {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--k-cream-3);
+}
+.dp-danger-btn {
+  font-family: inherit;
+  font-size: 10px;
+  padding: 5px 8px;
+  color: #9a6b5c;
+  background: transparent;
+  border: 1px solid #d8c4b8;
+  cursor: pointer;
+}
+.dp-danger-btn:hover {
+  color: #a5462c;
+  border-color: #c9a598;
+}
+.dp-danger-q {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #8a4a35;
+}
+.dp-danger-row {
+  display: flex;
+  gap: 6px;
+}
+.dp-danger-yes,
+.dp-danger-no {
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.dp-danger-yes {
+  color: #fff;
+  background: #a5462c;
+  border: 1px solid #8a3a24;
+}
+.dp-danger-no {
+  color: var(--k-ink);
+  background: var(--k-cream-2);
+  border: 1px solid var(--k-line-soft);
+}
+
+/* 成功信号：一个绿勾，先于文字到达 */
+.dp-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  font-size: 10px;
+  line-height: 1;
+  color: #fff;
+  vertical-align: 1px;
+}
+.dp-mark.is-ok { background: #6d8f57; }
+.dp-mark.is-none { background: var(--k-cream-3); color: var(--k-ink-soft); }
+
+/* 单位：跟在数字后面，比数字小一档 */
+.dp-stats dd small {
+  margin-left: 1px;
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--k-ink-soft);
+}
+
+/* 备份：这是「留一份在别处」的出口，必须有实体 */
+.dp-backup {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dp-backup-btn {
+  width: 100%;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 8px;
+  color: var(--k-ink);
+  background: var(--k-cream-2);
+  border: 1px solid var(--k-line-soft);
+  cursor: pointer;
+}
+.dp-backup-btn:hover {
+  background: var(--k-cream-3);
+  border-color: var(--k-line);
+}
+.dp-backup-hint {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: var(--k-ink-soft);
+}
+
+/* 字节数：最底部，最弱 */
+.dp-bytes {
+  margin: 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9px;
+  color: #b0a28c;
+}
+
+/* 导入 / 导出成对出现 —— 有出口必须有入口 */
+.dp-transfer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+.dp-transfer-btn {
+  width: 100%;
+  font-family: inherit;
+  font-size: 10px;
+  padding: 6px 8px;
+  color: var(--k-ink-soft);
+  background: transparent;
+  border: 1px solid var(--k-cream-3);
+  cursor: pointer;
+  text-align: center;
+}
+.dp-transfer-btn:hover {
+  color: var(--k-ink);
+  border-color: var(--k-line-soft);
+}
+.dp-import {
+  display: block;
+}
+
+/* 错误边界：宁可停在这里，也不要白屏 */
+.eb {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #14120f;
+}
+.eb-card {
+  max-width: 420px;
+  width: 100%;
+  padding: 20px;
+  background: #1c1916;
+  border: 1px solid #2e2a24;
+  color: #e8e0cf;
+  font-family: 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', serif;
+}
+.eb-title {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.eb-text {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #a89d88;
+}
+.eb-err {
+  margin: 0 0 16px;
+  padding: 8px 10px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #b5825e;
+  background: #14120f;
+  border-left: 2px solid #6d6455;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.eb-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.eb-primary {
+  flex: 1;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 9px;
+  color: #14120f;
+  background: #d9a441;
+  border: 0;
+  cursor: pointer;
+}
+.eb-secondary {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 9px 14px;
+  color: #e8e0cf;
+  background: transparent;
+  border: 1px solid #4a3f2d;
+  cursor: pointer;
+}
+.eb-more {
+  font-size: 11px;
+  color: #6d6455;
+}
+.eb-more summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.eb-more p {
+  margin: 8px 0;
+  line-height: 1.7;
+  color: #a89d88;
+}
+.eb-danger {
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 6px 10px;
+  color: #c98b76;
+  background: transparent;
+  border: 1px solid #6d4034;
+  cursor: pointer;
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="alternate icon" type="image/png" href="./icon-192.png" />
+
+    <!-- viewport-fit=cover：让内容能伸进 iPhone 的刘海区，
+         配合 index.css 里的 env(safe-area-inset-*) 使用。
+         没有它，安全区变量永远是 0，底部按钮会被 Home 横条压住。 -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>Own Town · 你的数字小镇</title>
+    <meta
+      name="description"
+      content="把每天做的事盖成楼。做完的住进小镇，没做完的一直在镇子上等你。"
+    />
+
+    <!-- PWA：装到主屏后以独立窗口运行，没有地址栏 -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#14120f" />
+
+    <!-- iOS 专用：Safari 不看 manifest，这几行决定「添加到主屏」后的样子 -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Own Town" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

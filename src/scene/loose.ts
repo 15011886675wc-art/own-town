@@ -1,0 +1,156 @@
+/**
+ * 悬着的事 —— 这个应用为 ADHD 使用者存在的核心理由。
+ *
+ * ── 诊断 ──
+ * ADHD 的问题不是「记不住」，是「看不见就等于不存在」。
+ * 现有的所有记笔记工具都是清单：写进去，滚到列表底部，然后忘掉。
+ * 清单的致命问题是它**不占地方** —— 你得主动去打开它才想得起来。
+ *
+ * ── 这个文件解决的问题 ──
+ * 给「还没做完的事」一个**在空间里一直占着的位置**。
+ * 它没有被完成之前，就一直在小镇上杵着，你每次打开都看得见。
+ * 这不是提醒（提醒可以被关掉），是**占位**（占位关不掉）。
+ *
+ * ── 为什么单独一个文件 ──
+ * 它和「楼层记录」是两种东西，绝不能混进同一个数组：
+ *   Floor  = 我已经做了什么（过去时，只在封顶后进小镇）
+ *   Loose  = 我还没做什么（未来时，一直在镇子上，直到我处理它）
+ * 混在一起，代码里到处要 if (isDone)，模型会烂掉。
+ *
+ * ── 什么算「到了该提醒的时候」──
+ * 不是按时间提醒（ADHD 用户对定时提醒免疫，因为会全部静音）。
+ * 是按**搁置时长**：一件事放了多少天没动，它就焦虑多少。
+ * 所以只需要一个东西：ago（多少天没动）。其余判断都从它来。
+ */
+
+import type { LooseEnd } from '../data/types.ts';
+
+const DAY = 86400000;
+
+/** 搁置程度：决定它在镇子上有多吵。 */
+export type Heat = 'fresh' | 'warm' | 'stale' | 'rotten';
+
+/**
+ * 一件事搁了多久 → 该有多急。
+ *
+ * 阈值取 1 / 3 / 7 天，而不是 24h / 72h：
+ * ADHD 用户对「小时」没有感觉，对「过了一个周末」有感觉。
+ * 7 天是「这件事已经变成心理负担」的分界线。
+ */
+export function heatOf(e: LooseEnd, now: string): Heat {
+  const days = daysSince(e.touchedAt, now);
+  if (days < 1) return 'fresh';
+  if (days < 3) return 'warm';
+  if (days < 7) return 'stale';
+  return 'rotten';
+}
+
+export function daysSince(iso: string, now: string): number {
+  const a = Date.parse(iso);
+  const b = Date.parse(now);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.max(0, Math.floor((b - a) / DAY));
+}
+
+/**
+ * 搁置的话术。
+ *
+ * 措辞规则（这条是产品原则，不是文案偏好）：
+ *   · 不说「你拖延了」——指责会让 ADHD 用户直接关掉应用
+ *   · 不说「还有 5 天」——倒计时会制造压力，压力会让人更不敢打开
+ *   · 只说「几天没动了」——陈述事实，把判断权留给用户
+ * 这和 quality.ts 的「只描述状态、不打分」是同一条原则的延续。
+ */
+export function heatLabel(h: Heat, days = -1): string {
+  const base = {
+    fresh: '今天',
+    warm: '两天了',
+    stale: '快一周',
+    rotten: '很久了',
+  }[h];
+  // 只在确实有天数时补数字 —— 「0 天」是零信息量，
+  // 而它旁边那句概括刚刚说过「今天动过」，两处自相矛盾会让读者回头重读。
+  return days > 1 ? `${days} 天` : base;
+}
+
+/** 镇子上该把这件事画多大 —— 搁越久，占的地方越大（占位感越强）。 */
+export function heatSize(h: Heat): number {
+  return { fresh: 1, warm: 1.25, stale: 1.5, rotten: 1.85 }[h];
+}
+
+/**
+ * 排序：最该被看见的排最前。
+ *
+ * 不是按时间倒序（最新的在最上，那是最容易被忘掉的排法），
+ * 而是**搁最久的排最前** —— 让最危险的那件事永远在你的视线顶端。
+ * 已完成的不参与排序。
+ */
+export function prioritize(ends: LooseEnd[], now: string): LooseEnd[] {
+  return [...ends].sort((a, b) => {
+    // 已完成的沉底
+    if (!!a.doneAt !== !!b.doneAt) return a.doneAt ? 1 : -1;
+    // 其余按搁置时长降序：越久越靠前
+    return daysSince(b.touchedAt, now) - daysSince(a.touchedAt, now);
+  });
+}
+
+/**
+ * 一句话概括：现在最该担心的是什么。
+ *
+ * 返回 null 表示干净 —— 不是「0 件事」，是「没有一件在恶化」。
+ * 空的状态必须是好消息，否则用户不敢打开第二次。
+ */
+export interface LooseDigest {
+  open: number;
+  done: number;
+  /** 最久没动的那件，可能是空 */
+  worst: LooseEnd | null;
+  /** 已经搁到「放着很久」的有几件 */
+  rotten: number;
+  /** 给人看的一句话 */
+  line: string;
+  tone: 'calm' | 'watch' | 'alarm';
+}
+
+export function looseDigest(ends: LooseEnd[], now: string): LooseDigest {
+  const open = ends.filter((e) => !e.doneAt);
+  const done = ends.length - open.length;
+
+  if (open.length === 0) {
+    return {
+      open: 0,
+      done,
+      worst: null,
+      rotten: 0,
+      // 完成的事要说出来，否则空状态读起来像「什么都没有」
+      line: done > 0 ? `手上是干净的（这个月做完了 ${done} 件）。` : '手上是干净的。',
+      tone: 'calm',
+    };
+  }
+
+  const sorted = prioritize(open, now);
+  const worst = sorted[0];
+  const worstDays = daysSince(worst.touchedAt, now);
+  const rotten = open.filter((e) => heatOf(e, now) === 'rotten').length;
+
+  // 语气分三档：一件新事不算警报，搁久了才升级
+  const tone: LooseDigest['tone'] =
+    rotten > 0 ? 'alarm' : worstDays >= 3 ? 'watch' : 'calm';
+
+  // 只说「最久的那一件」，不列清单 —— 列清单会让人看不过来然后关掉。
+  // ADHD 用户需要的是「现在看这一件」，不是「你有 12 件事」。
+  // 措辞改过一轮：原来的「N 件事在手上」没有动词，
+  // 而「都是今天动过的」紧接着就被行里的「0 天」拆穿 ——
+  // 同一屏自相矛盾是最伤信任的一种不清楚。
+  // 现在只说两件事：**几件**、**今天碰没碰**，不再多说一个字。
+  const line =
+    worstDays < 1
+      ? `今天碰过 ${open.length} 件事，都还新着。`
+      : worstDays < 3
+        ? `${open.length} 件悬着，最久那件「${worst.title}」${worstDays} 天没碰。`
+        : rotten > 0
+          ? `「${worst.title}」${worstDays} 天没碰了 —— 先动它，其余往后放。`
+          : `${open.length} 件悬着，「${worst.title}」${worstDays} 天没碰。`;
+
+  return { open: open.length, done, worst, rotten, line, tone };
+}

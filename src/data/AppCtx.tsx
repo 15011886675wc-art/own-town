@@ -1,0 +1,144 @@
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import type { AppState } from './types';
+import { initialState } from './seed';
+import { reducer, type Action } from './store';
+import { loadState, saveState } from './persist';
+
+interface Ctx {
+  state: AppState;
+  dispatch: React.Dispatch<Action>;
+  /** 演示运行器：只有当任务处于 running 时才推进，停止后不再推进 */
+  autoAdvance: boolean;
+  setAutoAdvance: (v: boolean) => void;
+  /** 像素画布动画节拍。只在有动画需要时递增，避免无谓重渲染整棵树。 */
+  tick: number;
+}
+
+const AppCtx = createContext<Ctx | null>(null);
+
+export function useApp(): Ctx {
+  const ctx = useContext(AppCtx);
+  if (!ctx) throw new Error('useApp 必须在 AppProvider 内使用');
+  return ctx;
+}
+
+export function useAppState(): AppState {
+  return useApp().state;
+}
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  // 用 lazy init 读存档：只读一次，不能在 useReducer 的第二参数里
+  // 每次都调 loadState() —— 那会每次渲染都解析一遍 JSON。
+  const [state, dispatch] = useReducer(reducer, initialState, (seed) => loadState() ?? seed);
+  // 默认关闭：产品主张「不替用户做主」，任务推进也该由用户点。
+  // 打开后每 1.6s 走一步，仍随时可停止。
+  const [autoAdvance, setAutoAdvance] = useReducer((_: boolean, v: boolean) => v, false);
+
+  // 像素动画节拍：约 8fps。
+  //
+  // 之前这里的条件是「四个阶段之一」，而四个阶段刚好是全部阶段 ——
+  // 条件恒为真，画布**永不停歇**地每秒重绘 8 次：云在飘、塔吊在转、
+  // 楼顶的小旗在抖。用户往输入框里打字时，眼睛的余光里整幅画一直在动，
+  // 读起来就像是「我一打字，楼就在变」，而实际上楼层数一个字都没动。
+  //
+  // 记录本的主界面应该安静，所以节拍只在两个条件同时成立时才走：
+  //   1. 工坊里**真的**有任务在 running（探索者真的在走，对应 R3）
+  //   2. 用户没有正在输入
+  //
+  // 输入状态用文档级焦点判断，不塞进数据层：
+  // 焦点是 UI 的临时状态，不是记录本要存的东西。
+  const [tick, setTick] = useState(0);
+  const [typing, setTyping] = useState(false);
+
+  useEffect(() => {
+    const isField = (el: Element | null) =>
+      !!el &&
+      (el.tagName === 'INPUT' ||
+        el.tagName === 'TEXTAREA' ||
+        (el as HTMLElement).isContentEditable);
+    const onFocus = () => setTyping(isField(document.activeElement));
+    const onBlur = () => setTyping(isField(document.activeElement));
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('focusout', onBlur);
+    return () => {
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('focusout', onBlur);
+    };
+  }, []);
+
+  const taskRunning = state.tasks.some((t) => t.status === 'running');
+  const animating = taskRunning && !typing;
+
+  useEffect(() => {
+    if (!animating) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), 125);
+    return () => window.clearInterval(id);
+  }, [animating]);
+
+  // 用 ref 保存最新 state，避免 interval 因闭包读到旧值
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!autoAdvance) return;
+      const running = stateRef.current.tasks.find((t) => t.status === 'running');
+      if (!running) return;
+      dispatch({ type: 'advanceTask', taskId: running.id });
+    }, 1600);
+    return () => window.clearInterval(id);
+  }, [autoAdvance]);
+
+  // ── 自动保存 ──
+  //
+  // 为什么节流到 400ms 而不是「每次 dispatch 都写」：
+  //   1. 打字框每按一个键就是一次 dispatch，逐键写 localStorage
+  //      会让输入明显发涩（localStorage 是同步阻塞的）。
+  //   2. 序号/时钟每变一次都写，等于把磁盘当内存用。
+  // 400ms 足够短（用户感知不到丢失），又足够长（一次输入只写一次）。
+  //
+  // 为什么还要在页面隐藏时强制写一次：
+  //   用户在手机上「切走」应用时不会触发 unmount，
+  //   visibilitychange 是最后一道保险 —— 没有它，
+  //   切走前最后 400ms 内的输入会丢，而那往往正是用户刚写完的那一条。
+  const saveTimer = useRef<number | null>(null);
+  const dirty = useRef(false);
+
+  useEffect(() => {
+    dirty.current = true;
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      saveState(stateRef.current);
+      dirty.current = false;
+      saveTimer.current = null;
+    }, 400);
+    return () => {
+      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    };
+  }, [state]);
+
+  useEffect(() => {
+    const flush = () => {
+      if (!dirty.current) return;
+      saveState(stateRef.current);
+      dirty.current = false;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    // pagehide 覆盖 iOS Safari：它不一定触发 visibilitychange
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, []);
+
+  const value = useMemo<Ctx>(
+    () => ({ state, dispatch, autoAdvance, setAutoAdvance, tick }),
+    [state, autoAdvance, tick],
+  );
+
+  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
+}
