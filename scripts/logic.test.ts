@@ -37,7 +37,7 @@ import {
 } from '../src/scene/quality.ts';
 import { linksOf, sourcesOf, roadWidth, busiestSources } from '../src/scene/streets.ts';
 import { digestOf, feelOf } from '../src/scene/review.ts';
-import { looseDigest, prioritize, heatOf, heatLabel, heatSize, daysSince } from '../src/scene/loose.ts';
+import { looseDigest, prioritize, heatOf, heatLabel, heatSize, daysSince, liveEnds, droppedEnds } from '../src/scene/loose.ts';
 import { dayEvidence, isToday, doneLabel } from '../src/scene/days.ts';
 import { needsStarting, clockText, finishLine, abortLine } from '../src/scene/starting.ts';
 import { parseShared, readShareFromUrl, isJustUrl, hostOf, truncate } from '../src/scene/share.ts';
@@ -1134,6 +1134,70 @@ console.log('\n[20n] 分享面板：想法出现那一刻就要能接住');
   const r = readShareFromUrl('?st=%E4%B9%B0%E7%89%9B%E5%A5%B6&sx=%E9%A1%BA%E4%BE%BF');
   ok('中文参数正确解码', r?.title === '买牛奶', r?.title);
   ok('正文参数正确解码', r?.text === '顺便', r?.text);
+}
+
+console.log('\n[20o] 撤销与编辑：犯错不该有代价，数据不该被销毁');
+
+{
+  const mk = (id: string, title: string) =>
+    ({ source: 'simulated', id, title, note: '', createdAt: '2026-12-01T08:00:00.000Z',
+       touchedAt: '2026-12-01T08:00:00.000Z', doneAt: null, droppedAt: null,
+       touchCount: 3 }) as never;
+  const base = { ...initialState, loose: [mk('a', '给房东发邮件'), mk('b', '买牛奶')] } as never as AppState;
+
+  // ── 划掉是软删除，不是真删 ──
+  // 「用户主动放弃了什么」是信号最强的行为数据：
+  // 搁了三周之后终于承认「这件事我不做了」，那是一次真实的判断，不是垃圾。
+  const dropped = reducer(base, { type: 'dropLoose', id: 'a' });
+  ok('划掉后记录仍在（软删除）', dropped.loose.length === 2, String(dropped.loose.length));
+  const a = dropped.loose.find((e) => e.id === 'a')!;
+  ok('划掉写了时间戳', typeof a.droppedAt === 'string' && a.droppedAt.length > 0, String(a.droppedAt));
+  ok('划掉保留了累积次数', a.touchCount === 3, String(a.touchCount));
+  ok('划掉保留了原始标题', a.title === '给房东发邮件', a.title);
+
+  // ── 列表过滤器把它挡住 ──
+  ok('liveEnds 过滤掉划掉的', liveEnds(dropped.loose).length === 1, String(liveEnds(dropped.loose).length));
+  ok('liveEnds 只剩没划的', liveEnds(dropped.loose)[0].id === 'b', liveEnds(dropped.loose)[0]?.id);
+  ok('droppedEnds 拿得到划掉的', droppedEnds(dropped.loose).length === 1);
+  ok('droppedEnds 拿到的是那一条', droppedEnds(dropped.loose)[0].id === 'a');
+
+  // ── 撤销：原样回来，累积次数不清 ──
+  const undone = reducer(dropped, { type: 'undoDropLoose', id: 'a' });
+  const a2 = undone.loose.find((e) => e.id === 'a')!;
+  ok('撤销清掉 droppedAt', a2.droppedAt === null, String(a2.droppedAt));
+  ok('撤销后回到列表', liveEnds(undone.loose).length === 2);
+  ok('撤销不归零累积次数', a2.touchCount === 3, String(a2.touchCount));
+
+  // ── 重复划掉是幂等的 ──
+  const twice = reducer(dropped, { type: 'dropLoose', id: 'a' });
+  ok('重复划掉不改时间', twice.loose.find((e) => e.id === 'a')!.droppedAt === a.droppedAt);
+
+  // ── 改标题 ──
+  const renamed = reducer(base, { type: 'renameLoose', id: 'a', title: '给房发电邮' });
+  const r = renamed.loose.find((e) => e.id === 'a')!;
+  ok('标题被改掉', r.title === '给房发电邮', r.title);
+  ok('改标题保留累积次数并 +1', r.touchCount === 4, String(r.touchCount));
+  ok('改标题不刷新搁置时间', r.touchedAt === '2026-12-01T08:00:00.000Z', r.touchedAt);
+
+  // ── 改标题的边界 ──
+  ok('空标题被拒绝', reducer(base, { type: 'renameLoose', id: 'a', title: '   ' }).loose.find((e) => e.id === 'a')!.title === '给房东发邮件');
+  ok('标题首尾空格被去掉',
+    reducer(base, { type: 'renameLoose', id: 'a', title: '  新标题  ' }).loose.find((e) => e.id === 'a')!.title === '新标题');
+  ok('同样的标题不产生新记录',
+    reducer(base, { type: 'renameLoose', id: 'a', title: '给房东发邮件' }).loose.find((e) => e.id === 'a')!.touchCount === 3);
+
+  // ── 审计日志必须是真实时间 ──
+  // 用 state.clock（每次动作 +1 分钟的演示时钟）记审计，
+  // 得到的是一串「看似递增但与真实作息无关」的时间戳。
+  // 凌晨两点记下三件事和上午十点记下三件事是完全不同的两个用户，
+  // 假时间戳等于把这类分析的可能性从源头断掉。
+  const before = Date.now();
+  const logged = reducer(base, { type: 'dropLoose', id: 'a' });
+  const ev = logged.audit[0];
+  ok('审计时间接近真实现在', Math.abs(Date.parse(ev.at) - before) < 5000,
+    `${Math.round((Date.parse(ev.at) - before) / 1000)} 秒`);
+  ok('审计时间不是模拟时钟', ev.at !== logged.clock, `at=${ev.at} clock=${logged.clock}`);
+  ok('审计记下了动作', ev.action.includes('划掉'), ev.action);
 }
 
 console.log('\n[21] 笔记软件接入：清单完整、状态诚实、不假装能连');

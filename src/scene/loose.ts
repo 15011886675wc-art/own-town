@@ -45,6 +45,24 @@ export function heatOf(e: LooseEnd, now: string): Heat {
   return 'rotten';
 }
 
+/**
+ * 还「活着」的条目 —— 悬着的事、做成的事，都只看这一份。
+ *
+ * ── 为什么需要一个统一的过滤器，而不是每处自己 filter ──
+ * 划掉是软删除（droppedAt 有值），记录还在数组里。
+ * 只要有**一处**忘了过滤，划掉的事就会从某个角落冒回来 ——
+ * 那比不删更糟：用户会以为「划掉没用」。
+ * 所以读 loose 的地方一律先过这道，不给自己漏的机会。
+ */
+export function liveEnds(ends: LooseEnd[]): LooseEnd[] {
+  return ends.filter((e) => !e.droppedAt);
+}
+
+/** 划掉的（保留下来做行为数据，不进任何列表） */
+export function droppedEnds(ends: LooseEnd[]): LooseEnd[] {
+  return ends.filter((e) => !!e.droppedAt);
+}
+
 export function daysSince(iso: string, now: string): number {
   const a = Date.parse(iso);
   const b = Date.parse(now);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../data/AppCtx';
 import { dayEvidence, doneLabel } from '../scene/days';
+import { liveEnds } from '../scene/loose';
 
 /**
  * 做成的事 —— 主屏上「我确实推进了什么」的证据。
@@ -34,12 +35,12 @@ export function DoneStrip() {
   const [expanded, setExpanded] = useState(false);
 
   const now = new Date().toISOString();
-  const ev = dayEvidence(state.loose, now);
+  const ev = dayEvidence(liveEnds(state.loose), now);
 
   // 一件都没做成过 → 整块不存在。不显示空状态。
   if (!ev.visible) return null;
 
-  const list = expanded ? state.loose.filter((e) => !!e.doneAt) : ev.shown;
+  const list = expanded ? liveEnds(state.loose).filter((e) => !!e.doneAt) : ev.shown;
 
   return (
     <div className="dn-strip">

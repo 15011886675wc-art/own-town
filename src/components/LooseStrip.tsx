@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../data/AppCtx';
-import { looseDigest, prioritize, heatOf, heatLabel, daysSince, type Heat } from '../scene/loose';
+import { looseDigest, prioritize, heatOf, heatLabel, daysSince, liveEnds, type Heat } from '../scene/loose';
 import { needsStarting } from '../scene/starting';
 import { StartTimer } from './StartTimer';
 
@@ -46,6 +46,36 @@ export function LooseStrip() {
   // 标题可能被改，id 不会。
   const [startingId, setStartingId] = useState<string | null>(null);
 
+  // ── 编辑标题 ──
+  // 记的时候常常手忙脚乱（那正是它被记下来的原因），
+  // 事后发现打错字。没有编辑就只能删了重记，而那会丢掉 touchCount。
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+
+  // ── 撤销划掉 ──
+  // 存 id 和标题，不存整条记录 —— 撤销动作靠 id 找回，
+  // 标题只是给用户看清楚「撤的是哪一条」。
+  //
+  // 为什么是 toast 而不是确认弹窗：
+  // 确认弹窗会被无脑点掉（点得比想得快），而 toast 让动作**先发生**、
+  // 5 秒内可反悔。对误触率高的人来说，后者是真的能救回来的那种。
+  const [undo, setUndo] = useState<{ id: string; title: string } | null>(null);
+  const undoTimer = useRef<number | null>(null);
+
+  const dropWithUndo = (id: string, title: string) => {
+    dispatch({ type: 'dropLoose', id });
+    setUndo({ id, title });
+    if (undoTimer.current !== null) window.clearTimeout(undoTimer.current);
+    undoTimer.current = window.setTimeout(() => setUndo(null), 5000);
+  };
+
+  // 卸载时清掉定时器，避免在已卸载的组件上 setState
+  useEffect(() => {
+    return () => {
+      if (undoTimer.current !== null) window.clearTimeout(undoTimer.current);
+    };
+  }, []);
+
   // 用真实墙上时间，不用 state.clock。
   //
   // 之前这里用 state.clock，理由写在注释里：「这个应用没有持久化，
@@ -58,7 +88,7 @@ export function LooseStrip() {
   // 每次渲染取一次 now：这个组件只在数据变化时重渲染，
   // 不需要为了分钟级的精度去做定时器。
   const now = new Date().toISOString();
-  const d = looseDigest(state.loose, now);
+  const d = looseDigest(liveEnds(state.loose), now);
 
   // 平铺，不再「只显示一件 + 其余折叠」。
   //
@@ -69,7 +99,7 @@ export function LooseStrip() {
   // 不是正常的三个待办。
   //
   // 所以：直给前三件（搁最久的在最上），超出的才折叠。
-  const allOpen = prioritize(state.loose.filter((e) => !e.doneAt), now);
+  const allOpen = prioritize(liveEnds(state.loose).filter((e) => !e.doneAt), now);
   const shown = allOpen.slice(0, 3);
   const overflow = allOpen.slice(3);
 
@@ -110,7 +140,41 @@ export function LooseStrip() {
         <div key={e.id} className={`le-item ${HEAT_CLASS[heatOf(e, now)]}`}>
           <div className="le-row-top">
             <span className="le-dot" aria-hidden />
-            <span className="le-title">{e.title}</span>
+            {editingId === e.id ? (
+              <input
+                className="le-edit"
+                autoFocus
+                value={editDraft}
+                onChange={(ev) => setEditDraft(ev.target.value)}
+                onBlur={() => {
+                  const t = editDraft.trim();
+                  if (t) dispatch({ type: 'renameLoose', id: e.id, title: t });
+                  setEditingId(null);
+                }}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter') {
+                    const t = editDraft.trim();
+                    if (t) dispatch({ type: 'renameLoose', id: e.id, title: t });
+                    setEditingId(null);
+                  }
+                  if (ev.key === 'Escape') setEditingId(null);
+                }}
+              />
+            ) : (
+              // 标题本身就是编辑入口：不额外加「编辑」按钮。
+              // 按钮越多，每个都越难被找到；而「点标题改标题」
+              // 是所有人都已经会的动作。
+              <button
+                className="le-title le-title-edit"
+                title="点一下改标题"
+                onClick={() => {
+                  setEditingId(e.id);
+                  setEditDraft(e.title);
+                }}
+              >
+                {e.title}
+              </button>
+            )}
             <span className="le-age">
               {heatLabel(heatOf(e, now), daysSince(e.touchedAt, now))}
             </span>
@@ -151,7 +215,7 @@ export function LooseStrip() {
             <button
               className="le-act le-act-drop"
               title="这件事不用做了"
-              onClick={() => dispatch({ type: 'dropLoose', id: e.id })}
+              onClick={() => dropWithUndo(e.id, e.title)}
             >
               划掉
             </button>
@@ -185,6 +249,31 @@ export function LooseStrip() {
           </span>
           记一件事
         </button>
+      )}
+
+      {/* ── 撤销条 ──
+          位置固定在整块的底部：用户的视线刚落在「划掉」上，
+          手指还在那个位置附近，撤销必须出现在他不用找的地方。
+          5 秒后自己消失 —— 不留一个永久占位的控件。 */}
+      {undo && (
+        <div className="le-undo" role="status">
+          <span className="le-undo-text">
+            已划掉「{undo.title.length > 12 ? undo.title.slice(0, 12) + '…' : undo.title}」
+            {/* 说清它去了哪 —— 否则撤销是「盲撤」：
+                用户看不到那一条了，不知道是被删还是被收起来了。 */}
+            <span className="le-undo-where">记录还在</span>
+          </span>
+          <button
+            className="le-undo-btn"
+            onClick={() => {
+              dispatch({ type: 'undoDropLoose', id: undo.id });
+              setUndo(null);
+              if (undoTimer.current !== null) window.clearTimeout(undoTimer.current);
+            }}
+          >
+            撤销
+          </button>
+        </div>
       )}
 
       {/* 两分钟计时器：盖在上面，但退出随时可行、且不带任何失败感。 */}

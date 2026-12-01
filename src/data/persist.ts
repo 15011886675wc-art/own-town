@@ -181,6 +181,9 @@ export function loadState(): AppState {
       // 老存档没有这个字段（它是后加的），补 0 而不是 undefined ——
       // undefined 会渲染成「碰过 undefined 次」，那是界面上的一道裂缝。
       touchCount: typeof e.touchCount === 'number' && e.touchCount >= 0 ? e.touchCount : 0,
+      // 老存档没有 droppedAt（软删除是后加的）。补 null 是安全的：
+      // 老版本里划掉是真删，所以存档里不可能有「已划掉」的条目需要恢复。
+      droppedAt: typeof e.droppedAt === 'string' && e.droppedAt ? e.droppedAt : null,
     }));
 
   return merged;

@@ -2096,6 +2096,8 @@ pre.dump {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  /* 撤销条是绝对定位的子元素，需要这一层做定位上下文 */
+  position: relative;
   /* 不再限高。
      曾经为了「把加盖留在首屏」给这块封了 176px 上限、让内容内部滚动 ——
      结果是「标题说 3 件，实际只看得见 2 件」，而唯一的提示是右缘一条
@@ -3021,4 +3023,134 @@ pre.dump {
 }
 .dp-share p {
   margin: 0;
+}
+
+/* ── 可编辑标题 ──
+   标题本身就是入口，不额外加「编辑」按钮：
+   按钮越多，每个都越难被找到。 */
+.le-title-edit {
+  font-family: inherit;
+  /* 必须写死字号，不能 inherit ——
+     <button> 在多数浏览器里不继承字体，`font-size: inherit` 拿到的是
+     父元素 .le-row-top 的值，而那一层没设字号，于是回落到浏览器默认 16px。
+     结果标题从 11px 变成 16px，每条待办从 46px 撑到 56px，
+     三条就够把 375×812 的页面顶出视口（实测 838 > 812）。
+     这个 bug 只有量出来才看得见：字大了 5px，肉眼以为是字体渲染差异。 */
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: inherit;
+  text-align: left;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+/* hover 用 box-shadow 而不是 border 变色 ——
+   border 即使只是换颜色，在某些字体度量下也会改变行盒高度，
+   而这 1px 乘三条就是 3px，正好让 375×812 从容差内变成超出。 */
+.le-title-edit:hover {
+  box-shadow: inset 0 -1px 0 rgba(138, 102, 66, 0.5);
+}
+
+/* 编辑态输入框：和标题同样的字号位置，避免「一编辑就跳」 */
+.le-edit {
+  flex: 1;
+  min-width: 0;
+  font-family: inherit;
+  /* 和 .le-title 完全同号同行高 —— 编辑态不能比展示态高一点点，
+     否则一进入编辑，整条待办就长高，下面的按钮跳开。 */
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: inherit;
+  padding: 0;
+  margin: 0;
+  color: var(--k-ink);
+  background: rgba(255, 248, 230, 0.9);
+  border: 0;
+  border-bottom: 1px solid var(--k-gold-d);
+  outline: none;
+}
+
+/* ── 撤销条 ──
+   划掉这个动作必须能反悔，而且反悔必须比确认弹窗更可靠：
+   确认弹窗会被无脑点掉，而「先做了再给 5 秒撤销」是真能救回来的那种。
+
+   ── 为什么是浮层而不是文档流里的一块 ──
+   它出现时会撑高整块，把「记一件事」和下面的「加盖」往下推 ——
+   在最窄的 375×812 上直接把页面顶出视口（实测 838 > 812）。
+   而悬浮的问题是「推走内容」，但一个转瞬即逝的提示推走内容，
+   用户正在瞄准的按钮就跑了 —— 那比遮挡更糟。
+   所以：绝对定位、脱离流、盖在底部，用 5 秒后自动消失换不占位。 */
+.le-undo {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* 上下 padding 8px + 按钮 28px ≈ 44px 总高，
+     这是 iOS 建议的最小可点高度。
+     之前是 5px + 22px = 32px，对误触率高的人来说偏小 ——
+     而「撤销」恰恰是他们最需要点得中的那个按钮。 */
+  padding: 8px;
+  background: #2e2a24;
+  border-left: 2px solid var(--k-gold-d);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  animation: le-undo-in 0.16s ease-out;
+}
+@keyframes le-undo-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to   { opacity: 1; transform: none; }
+}
+.le-undo-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  color: #d8cbb4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.le-undo-where {
+  margin-left: 5px;
+  font-size: 8.5px;
+  color: #8d7f6e;
+}
+.le-undo-btn {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  /* 28px 高 + 8px 外壳 padding = 44px 可点区。
+     用描边而不是实底：撤销是次要动作，
+     实底金会和「加盖」这个主按钮抢视线。 */
+  padding: 6px 14px;
+  color: var(--k-gold);
+  background: transparent;
+  border: 1px solid var(--k-gold-d);
+  cursor: pointer;
+}
+.le-undo-btn:hover {
+  background: rgba(255, 217, 122, 0.16);
+}
+
+/* 系统开了「减少动态效果」就不做这个位移 */
+@media (prefers-reduced-motion: reduce) {
+  .le-undo { animation: none; }
+}
+
+.dp-dropped {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: #a89d88;
 }

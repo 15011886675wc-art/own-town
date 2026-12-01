@@ -36,6 +36,8 @@ export type Action =
   | { type: 'finishLoose'; id: string }
   | { type: 'reopenLoose'; id: string }
   | { type: 'dropLoose'; id: string }
+  | { type: 'undoDropLoose'; id: string }
+  | { type: 'renameLoose'; id: string; title: string }
   | { type: 'topOut' }
   | { type: 'moveFolk'; positions: Record<string, { x: number; y: number; dir: 1 | -1 }> }
   | { type: 'newProject'; name: string }
@@ -137,7 +139,17 @@ function nextClock(prev: string): string {
 
 function log(state: AppState, actor: '用户' | 'Agent', action: string, detail: string): AuditEvent[] {
   const id = `au-${state.seq}`;
-  return [{ id, at: state.clock, actor, action, detail }, ...state.audit];
+  // ── 审计时间用真实墙上时间，不用 state.clock ──
+  //
+  // state.clock 是「每次动作 +1 分钟」的演示时钟，它的起点固定，
+  // 装载存档时会被校准。用它记审计，得到的是一串
+  // 「看似递增、但与真实作息无关」的时间戳。
+  //
+  // 而这个应用如果要靠行为数据说话，「几点记的、几点做完的、
+  // 隔了多久才回来」才是唯一有意义的部分 ——
+  // 凌晨两点记下三件事和上午十点记下三件事，是完全不同的两个用户。
+  // 假时间戳等于把这类分析的可能性从源头断掉。
+  return [{ id, at: new Date().toISOString(), actor, action, detail }, ...state.audit];
 }
 
 /** 判断知识条目是否对用户可见：所属源必须 granted 且 read 为 true */
@@ -484,6 +496,7 @@ export function reducer(state: AppState, action: Action): AppState {
         createdAt: new Date().toISOString(),
         touchedAt: new Date().toISOString(),
         doneAt: null,
+        droppedAt: null,
         touchCount: 0,
       };
       return {
@@ -564,15 +577,59 @@ export function reducer(state: AppState, action: Action): AppState {
     }
 
     case 'dropLoose': {
-      // 删掉：有些事真的不需要做了。必须能删，否则列表只会越积越重，
+      // 划掉：有些事真的不需要做了。必须能划掉，否则列表只会越积越重，
       // 而一个只会变长的清单，ADHD 用户三周就会不敢打开。
-      const target = state.loose.find((e) => e.id === action.id);
-      if (!target) return state;
+      //
+      // ── 但从「删除」改成「软删除」──
+      // 原来这里 filter 掉，记录永久消失。两个原因不能那样：
+      //   1. 「用户主动放弃了什么」是信号最强的行为数据 ——
+      //      搁了三周之后终于承认「这件事我不做了」，那是一次真实的判断，
+      //      不是垃圾。删掉等于销毁最有信息量的那条记录。
+      //   2. 划掉是立刻生效的，误触了要重新想起来一次才能补回来。
+      //      对忘事的人来说，"重新想起来"这个要求本身就是最贵的一步。
+      const idx = state.loose.findIndex((e) => e.id === action.id);
+      if (idx < 0) return state;
+      const target = state.loose[idx];
+      if (target.droppedAt) return state;
+      const next = [...state.loose];
+      next[idx] = { ...target, droppedAt: new Date().toISOString() };
       return {
         ...base,
-        loose: state.loose.filter((e) => e.id !== action.id),
+        loose: next,
         audit: log(base, '用户', '划掉一件事', `「${target.title}」`),
       };
+    }
+
+    case 'undoDropLoose': {
+      // 撤销划掉：把 droppedAt 清回 null，记录原样回到悬着的事里。
+      // 注意它保留 touchCount —— 撤销不等于「这件事从没存在过」。
+      const idx = state.loose.findIndex((e) => e.id === action.id);
+      if (idx < 0) return state;
+      const e = state.loose[idx];
+      if (!e.droppedAt) return state;
+      const next = [...state.loose];
+      next[idx] = { ...e, droppedAt: null };
+      return { ...base, loose: next };
+    }
+
+    case 'renameLoose': {
+      // ── 改标题 ──
+      // 记的时候常常是手忙脚乱的（那正是它被记下来的原因），
+      // 事后发现「给房东发邮件」打成了「给房发电邮」。
+      // 没有编辑就只能删了重记 —— 而那会丢掉 touchCount，
+      // 也就是丢掉「我为这件事已经动过 7 次」这个最不该丢的累积。
+      const title = action.title.trim();
+      if (!title) return state;
+      const idx = state.loose.findIndex((e) => e.id === action.id);
+      if (idx < 0) return state;
+      const e = state.loose[idx];
+      if (e.title === title) return state;
+      const next = [...state.loose];
+      // 改标题算不算「碰」？算 —— 你回过头去修它的措辞，说明你在处理它。
+      // 但**不刷新 touchedAt**：改个字不等于事情有进展，
+      // 而「搁了多久」要说的是后者。和 startedLoose 同一个道理。
+      next[idx] = { ...e, title, touchCount: (e.touchCount ?? 0) + 1 };
+      return { ...base, loose: next };
     }
 
     case 'topOut': {

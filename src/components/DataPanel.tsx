@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../data/AppCtx';
 import { storageInfo, clearState } from '../data/persist';
 import { download } from '../lib/download';
+import { liveEnds, droppedEnds } from '../scene/loose';
 import { getInstallPrompt, isStandalone } from '../data/pwa';
 
 /**
@@ -56,8 +57,10 @@ export function DataPanel() {
     return () => window.clearInterval(id);
   }, []);
 
-  const open = state.loose.filter((e) => !e.doneAt).length;
-  const done = state.loose.filter((e) => e.doneAt).length;
+  const live = liveEnds(state.loose);
+  const dropped = droppedEnds(state.loose);
+  const open = live.filter((e) => !e.doneAt).length;
+  const done = live.filter((e) => e.doneAt).length;
 
   return (
     <div className="dp">
@@ -103,6 +106,14 @@ export function DataPanel() {
         </div>
       </dl>
 
+      {/* 划掉的单独一行小字，不进三格统计 ——
+          它不是「成绩」，是归档。但用户有权知道它还在。 */}
+      {dropped.length > 0 && (
+        <p className="dp-dropped">
+          另有 {dropped.length} 件已划掉，记录保留着（不当成数据删掉）。
+        </p>
+      )}
+
       {/* 这里原来还有一段「数据只在这台设备的浏览器里，不上传到任何服务器」——
           删掉了。顶部状态框已经说过「在这台设备的浏览器里」，
           同一屏同一句承诺说两遍，中间还隔着一排数字，
@@ -123,8 +134,9 @@ export function DataPanel() {
             lines.push('');
             lines.push(`导出时间：${new Date().toLocaleString('zh-CN')}`);
             lines.push('');
-            const openEnds = state.loose.filter((e) => !e.doneAt);
-            const finished = state.loose.filter((e) => e.doneAt);
+            // 导出用 liveEnds：划掉的属于归档数据，不该出现在给人看的备份里。
+            const openEnds = live.filter((e) => !e.doneAt);
+            const finished = live.filter((e) => e.doneAt);
             lines.push(`## 悬着的事（${openEnds.length} 件）`);
             lines.push('');
             if (openEnds.length === 0) lines.push('（没有）');
