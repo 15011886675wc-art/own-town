@@ -37,7 +37,9 @@ import {
 } from '../src/scene/quality.ts';
 import { linksOf, sourcesOf, roadWidth, busiestSources } from '../src/scene/streets.ts';
 import { digestOf, feelOf } from '../src/scene/review.ts';
-import { looseDigest, prioritize, heatOf, heatLabel, heatSize } from '../src/scene/loose.ts';
+import { looseDigest, prioritize, heatOf, heatLabel, heatSize, daysSince } from '../src/scene/loose.ts';
+import { dayEvidence, isToday, doneLabel } from '../src/scene/days.ts';
+import { needsStarting, clockText, finishLine, abortLine } from '../src/scene/starting.ts';
 import {
   CONNECTORS,
   connectorFor,
@@ -967,6 +969,119 @@ console.log('\n[20k] 坏存档不许让应用崩');
 
   // 渲染入口读的是 floors.length，这个不能是 undefined
   ok('渲染入口可安全读 floors.length', typeof c.project.floors.length === 'number');
+}
+
+console.log('\n[20l] 做成的事：只给「还没做的」，清单就变成罪证');
+
+{
+  const now = '2026-12-01T14:00:00.000Z';
+  const mk = (id: string, doneAt: string | null, touchedAt = '2026-12-01T09:00:00.000Z') =>
+    ({ source: 'simulated', id, title: `事${id}`, note: '', createdAt: '2026-12-01T08:00:00.000Z',
+       touchedAt, doneAt, touchCount: 0 }) as never;
+
+  // ── 空状态不显示 ──
+  // 一件都没做成过的时候，这一栏必须整块不存在。
+  // 空着的一栏只能写「今天还没做成事」——那正是这个产品最不该出现的一句话。
+  const none = dayEvidence([mk('a', null), mk('b', null)], now);
+  ok('没做成过任何事时不显示', none.visible === false, JSON.stringify(none.visible));
+
+  // ── 今天做的就只说今天 ──
+  const today = dayEvidence(
+    [mk('a', '2026-12-01T10:00:00.000Z'), mk('b', '2026-12-01T12:00:00.000Z'), mk('c', null)],
+    now,
+  );
+  ok('今天做成 2 件', today.todayCount === 2, String(today.todayCount));
+  ok('标题是「今天做成」', today.title === '今天做成', today.title);
+  ok('刚做完的排最前', today.shown[0].id === 'b', today.shown[0]?.id);
+  ok('未完成的不进这一栏', today.shown.every((e) => !!e.doneAt));
+
+  // ── 按本地日历天，不按 24 小时 ──
+  // 昨晚 23:50 做完的，今早 8 点打开应该算「昨天」。
+  // 用 toISOString().slice(0,10) 会得到 UTC 日期，东八区早上 8 点前
+  // 会算成前一天，早起的人永远看不到自己的成果。
+  const lastNight = '2026-12-01T00:30:00.000Z'; // 本地 08:30
+  ok('同一天算今天', isToday(lastNight, '2026-12-01T02:00:00.000Z') === true);
+
+  // ── 今天没有、但昨天有 → 用昨天兜底 ──
+  const yday = dayEvidence([mk('a', '2026-11-30T10:00:00.000Z')], now);
+  ok('今天空着时用昨天兜底', yday.visible === true && yday.title === '昨天做成', yday.title);
+  ok('兜底时 todayCount 是 0', yday.todayCount === 0, String(yday.todayCount));
+
+  // ── 超过 4 件要折起来，但不能藏 ──
+  const many = dayEvidence(
+    Array.from({ length: 7 }, (_, i) => mk(`x${i}`, `2026-12-01T0${i}:00:00.000Z`)),
+    now,
+  );
+  ok('最多显示 4 条', many.shown.length === 4, String(many.shown.length));
+  ok('其余折成 +3', many.more === 3, String(many.more));
+  ok('计数说的是全部 7 件', many.todayCount === 7, String(many.todayCount));
+
+  // ── 太久以前的不算「最近」──
+  const old = dayEvidence([mk('a', '2026-11-01T10:00:00.000Z')], now);
+  ok('一个月前的不进最近', old.visible === false);
+}
+
+console.log('\n[20m] 两分钟起步：不催、不验收、不制造失败感');
+
+{
+  // ── 什么时候出现 ──
+  // 刚记下的事不需要 —— 那正是它还没变成负担的时候，给了反而像在催。
+  ok('刚记下的不给入口', needsStarting(0) === false);
+  ok('两天的不给入口', needsStarting(2) === false);
+  ok('三天的给入口', needsStarting(3) === true);
+  ok('一周的给入口', needsStarting(7) === true);
+
+  // ── 倒计时显示 ──
+  ok('满两分钟显示 2:00', clockText(120) === '2:00', clockText(120));
+  ok('一分钟显示 1:00', clockText(60) === '1:00', clockText(60));
+  ok('九秒补零', clockText(9) === '0:09', clockText(9));
+  ok('归零显示 0:00', clockText(0) === '0:00', clockText(0));
+  ok('负数不出现 -1', clockText(-5) === '0:00', clockText(-5));
+
+  // ── 措辞：这三句是整个功能的成败所在 ──
+  // 计时结束不验收（验收会让人为了交代而编），
+  // 中途退出不说「放弃」（一个字的差别，把「我主动停下」变成「我失败了」）。
+  ok('结束说「够了」不说「完成了吗」', finishLine().includes('够了'), finishLine());
+  ok('结束措辞不含验收问句', !finishLine().includes('吗'), finishLine());
+  ok('退出不提「放弃」', !abortLine().includes('放弃'), abortLine());
+  // ── 「也」和「没关系」都是伪善 ──
+  // 它们默认了「停下本来是不 OK 的」，才需要被豁免。
+  // 那等于在说「有一个记分的人，但我不扣你分」——
+  // 而这个功能存在的全部意义恰恰是「没有人在记分」。
+  ok('退出不说「也」', !abortLine().includes('也'), abortLine());
+  ok('退出不说「没关系」（暗示有人在记分）', !abortLine().includes('没关系'), abortLine());
+  ok('退出只说会发生什么', abortLine() === '先停一下', abortLine());
+
+  // ── 起个头 vs 碰一下：两个动作必须分开 ──
+  //
+  // 如果「起个头」也刷新 touchedAt，那么每天鼓起勇气碰两分钟，
+  // 反而会让「搁了多久」归零，第二天「起个头」入口就消失了 ——
+  // 等于「你越努力开始，这个功能越不帮你」。这是反的。
+  // 搁置天数要说的事实是「这件事整体上还没了结」，两分钟不改变它。
+  const fiveDaysAgo = new Date(Date.now() - 5 * 86400000).toISOString();
+  const seeded = {
+    ...initialState,
+    loose: [
+      { source: 'simulated', id: 'le-x', title: '搁了很久的事', note: '',
+        createdAt: fiveDaysAgo, touchedAt: fiveDaysAgo, doneAt: null, touchCount: 0 },
+    ],
+  } as never as AppState;
+
+  const afterTouch = reducer(seeded, { type: 'touchLoose', id: 'le-x' });
+  ok('碰一下会刷新搁置时间', daysSince(afterTouch.loose[0].touchedAt, new Date().toISOString()) === 0);
+  ok('碰一下计入次数', afterTouch.loose[0].touchCount === 1);
+
+  const afterStart = reducer(seeded, { type: 'startedLoose', id: 'le-x' });
+  ok('起个头也计入次数', afterStart.loose[0].touchCount === 1);
+  ok(
+    '起个头不刷新搁置时间（否则入口会消失）',
+    daysSince(afterStart.loose[0].touchedAt, new Date().toISOString()) === 5,
+    String(daysSince(afterStart.loose[0].touchedAt, new Date().toISOString())),
+  );
+  ok(
+    '起个头之后「起个头」入口仍然存在',
+    needsStarting(daysSince(afterStart.loose[0].touchedAt, new Date().toISOString())) === true,
+  );
 }
 
 console.log('\n[21] 笔记软件接入：清单完整、状态诚实、不假装能连');

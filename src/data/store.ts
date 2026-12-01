@@ -32,6 +32,7 @@ export type Action =
   | { type: 'addFloor'; title: string; note: string; evidence?: string[] }
   | { type: 'addLoose'; title: string; note: string }
   | { type: 'touchLoose'; id: string }
+  | { type: 'startedLoose'; id: string }
   | { type: 'finishLoose'; id: string }
   | { type: 'reopenLoose'; id: string }
   | { type: 'dropLoose'; id: string }
@@ -483,6 +484,7 @@ export function reducer(state: AppState, action: Action): AppState {
         createdAt: new Date().toISOString(),
         touchedAt: new Date().toISOString(),
         doneAt: null,
+        touchCount: 0,
       };
       return {
         ...base,
@@ -499,9 +501,41 @@ export function reducer(state: AppState, action: Action): AppState {
       const e = state.loose[idx];
       if (e.doneAt) return state; // 已完成的不再刷时间
       const next = [...state.loose];
-      // 真实时间，理由见 addLoose
-      next[idx] = { ...e, touchedAt: new Date().toISOString() };
+      // 真实时间，理由见 addLoose。
+      // touchCount 每碰一次 +1，永不清零：这是「我确实为它动过 N 次」的证据，
+      // 不是需要维护的连续记录（streak 断一天就归零，那种机制会伤人）。
+      next[idx] = {
+        ...e,
+        touchedAt: new Date().toISOString(),
+        touchCount: (e.touchCount ?? 0) + 1,
+      };
       return { ...base, loose: next };
+    }
+
+    case 'startedLoose': {
+      // ── 「起个头」专用的动作，和「碰一下」不是一回事 ──
+      //
+      // 「碰一下」= 我处理过它了 → 刷新 touchedAt（搁置天数归零，合理）。
+      // 「起个头」= 我花了两分钟开始碰它，但事情还在 → **不刷新 touchedAt**。
+      //
+      // 为什么必须分开：如果起个头也刷新 touchedAt，
+      // 那么每天鼓起勇气碰两分钟，反而会让「它搁了多久」归零，
+      // 第二天「起个头」入口就消失了 —— 等于
+      // 「你越努力开始，这个功能越不帮你」。这是反的。
+      //
+      // 搁置天数要说的事实是「这件事整体上还没了结」，
+      // 而不是「我多久没看它」。两分钟不改变前者。
+      const idx = state.loose.findIndex((e) => e.id === action.id);
+      if (idx < 0) return state;
+      const e = state.loose[idx];
+      if (e.doneAt) return state;
+      const next = [...state.loose];
+      next[idx] = { ...e, touchCount: (e.touchCount ?? 0) + 1 };
+      return {
+        ...base,
+        loose: next,
+        audit: log(base, '用户', '起个头', `「${e.title}」碰了两分钟`),
+      };
     }
 
     case 'finishLoose': {

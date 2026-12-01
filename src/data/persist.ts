@@ -178,6 +178,9 @@ export function loadState(): AppState {
       createdAt: e.createdAt || merged.clock,
       touchedAt: e.touchedAt || e.createdAt || merged.clock,
       doneAt: e.doneAt ?? null,
+      // 老存档没有这个字段（它是后加的），补 0 而不是 undefined ——
+      // undefined 会渲染成「碰过 undefined 次」，那是界面上的一道裂缝。
+      touchCount: typeof e.touchCount === 'number' && e.touchCount >= 0 ? e.touchCount : 0,
     }));
 
   return merged;

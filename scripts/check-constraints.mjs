@@ -60,15 +60,20 @@ function check(path) {
 
 walk(SRC);
 
-// 结构检查：五个区域组件与数据层必须存在
+// 结构检查：核心数据层必须存在。
+//
+// 四个演示面板（Library/WorkShop/Archive/Control）已从菜单摘除（2026-12 收窄轮），
+// 因为它们的全部数据来自 seed.ts 模拟 —— 按本项目自己的 R4
+// （装饰性建筑：建筑点了没有真实数据），它们是违规的。
+// 文件保留，所以这里不再把它们列为「必需」：它们已经不属于产品面，
+// 而一条盯着已下线文件的检查只会在将来清理时误报。
 const required = [
-  'src/components/LibraryPanel.tsx',
-  'src/components/WorkshopPanel.tsx',
-  'src/components/ArchivePanel.tsx',
-  'src/components/ControlPanel.tsx',
+  'src/components/LooseStrip.tsx',
+  'src/components/DoneStrip.tsx',
+  'src/components/StartTimer.tsx',
   'src/data/store.ts',
   'src/data/types.ts',
-  'src/data/seed.ts',
+  'src/data/persist.ts',
 ];
 for (const r of required) {
   try {
@@ -85,17 +90,25 @@ if (/^\s*online\s*\??:/m.test(deviceBlock)) {
   fails.push('R1 Device 接口里出现了 online 字段');
 }
 
-// 每个 zone 面板必须引用 store/AppCtx 的真实数据
-// DevicesPanel 已从界面摘除（减法轮），不再要求它存在；
-// 但设备模型本身的红线（R1 无 online 字段、R2 无控制文案）仍然全程检查。
-const zones = ['LibraryPanel', 'WorkshopPanel', 'ArchivePanel', 'ControlPanel'];
-for (const z of zones) {
+// 每个**在产品面上**的组件都必须引用真实 store 数据。
+//
+// 只查仍然出现在界面上的组件 —— 检查不在界面上出现的文件没有意义，
+// 它们随时可能被删，而一条会因此报错的检查只会训练人忽略报错。
+const live = ['LooseStrip', 'DoneStrip', 'StartTimer', 'TownPanel', 'BuildBox'];
+for (const z of live) {
   const p = join(ROOT, `src/components/${z}.tsx`);
   try {
     const t = readFileSync(p, 'utf8');
-    if (!/useApp\(\)/.test(t)) fails.push(`${z} 没有引用 store 数据（useApp）`);
+    // 组件要么自己 useApp 拿数据，要么通过 props 接收（更干净）。
+    // 判断「有没有接真实数据」看的是它有没有数据入口，
+    // 而不是接口叫什么名字 —— 按名字匹配会漏（BuildBox 用的是 onSubmitFloor）。
+    const usesStore = /useApp\(\)/.test(t);
+    const takesProps = /\}\s*:\s*\{[\s\S]{0,600}?\}\s*\)/.test(t) || /props/.test(t);
+    if (!usesStore && !takesProps) {
+      fails.push(`${z} 没有引用真实数据（既没 useApp，也不接受 props）`);
+    }
   } catch {
-    /* 已在结构检查里报过 */
+    fails.push(`缺少界面组件：${z}`);
   }
 }
 

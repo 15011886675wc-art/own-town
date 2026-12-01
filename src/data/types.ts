@@ -203,6 +203,19 @@ export interface LooseEnd extends Simulated {
   touchedAt: string;
   /** 做完了就记下时间，不再参与排序，进「已完成」区 */
   doneAt: string | null;
+  /**
+   * 累计碰过几次（含「两分钟起步」的每一次）。
+   *
+   * ── 为什么是累计而不是「连续天数」──
+   * streak 是这类产品里最伤人的机制：断一天就全部归零，
+   * 用户看到的是「我又失败了」，然后再也不打开。
+   * 这个数字只增不减，不清零、不比较、不和别人比 ——
+   * 它的唯一用途是让用户看见「我为这件事已经动过 7 次了」，
+   * 那是一件值得知道的事，而不是一段需要维护的记录。
+   *
+   * 老存档没有这个字段，装载时补 0（见 persist.ts）。
+   */
+  touchCount: number;
 }
 
 export interface AuditEvent {

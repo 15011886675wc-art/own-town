@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useApp } from '../data/AppCtx';
 import { looseDigest, prioritize, heatOf, heatLabel, daysSince, type Heat } from '../scene/loose';
+import { needsStarting } from '../scene/starting';
+import { StartTimer } from './StartTimer';
 
 /**
  * 悬着的事 —— 主界面上一条永远看得见的带子。
@@ -40,6 +42,9 @@ export function LooseStrip() {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(false);
+  // 正在「两分钟起步」的那件事。存 id 而不是标题 ——
+  // 标题可能被改，id 不会。
+  const [startingId, setStartingId] = useState<string | null>(null);
 
   // 用真实墙上时间，不用 state.clock。
   //
@@ -111,12 +116,31 @@ export function LooseStrip() {
             </span>
           </div>
           <div className="le-row-act">
+            {/* ── 「起个头」什么时候出现 ──
+                只有搁了 3 天以上的才给。刚记下的事不需要 ——
+                那正是它还没变成负担的时候，给了反而像在催。
+                搁久了说明它不是顺手能做完的，才需要一个小到
+                不可能失败的入口去打断「越不敢碰越大」的循环。 */}
+            {needsStarting(daysSince(e.touchedAt, now)) && (
+              <button
+                className="le-act le-act-start"
+                title="不用想整件事，先碰它两分钟"
+                onClick={() => setStartingId(e.id)}
+              >
+                起个头
+              </button>
+            )}
             <button
               className="le-act le-act-main"
               title="我还没忘 —— 刷新它的最后动作时间"
               onClick={() => dispatch({ type: 'touchLoose', id: e.id })}
             >
               碰一下
+              {/* 累计碰过几次：不是连续天数（断一天就归零会伤人），
+                  是「我为它动过 N 次」的证据，只增不减。 */}
+              {(e.touchCount ?? 0) > 0 && (
+                <span className="le-touch-n">{e.touchCount}</span>
+              )}
             </button>
             <button
               className="le-act le-act-done"
@@ -161,6 +185,31 @@ export function LooseStrip() {
           </span>
           记一件事
         </button>
+      )}
+
+      {/* 两分钟计时器：盖在上面，但退出随时可行、且不带任何失败感。 */}
+      {startingId && (
+        <StartTimer
+          title={state.loose.find((e) => e.id === startingId)?.title ?? ''}
+          onDone={() => {
+            // 用户主动点「做完了」才算完成。
+            // 计时结束本身不完成任何事 —— 两分钟不等于做完。
+            dispatch({ type: 'finishLoose', id: startingId });
+            setStartingId(null);
+          }}
+          onClose={() => {
+            // 中途退出用 startedLoose 而不是 touchLoose ——
+            //
+            // 他确实花了两分钟，那是真实发生的动作，必须记一次。
+            // 但**不能**刷新 touchedAt：
+            // 否则每天鼓起勇气碰两分钟，反而让「搁了多久」归零，
+            // 第二天「起个头」入口就消失 —— 等于
+            // 「你越努力开始，这个功能越不帮你」。
+            // 搁置天数要说的是「这件事整体没了结」，两分钟不改变它。
+            dispatch({ type: 'startedLoose', id: startingId });
+            setStartingId(null);
+          }}
+        />
       )}
     </div>
   );

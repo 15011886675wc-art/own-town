@@ -13,6 +13,7 @@ import { ArchivePanel } from './components/ArchivePanel';
 import { ControlPanel } from './components/ControlPanel';
 import { TownPanel } from './components/TownPanel';
 import { LooseStrip } from './components/LooseStrip';
+import { DoneStrip } from './components/DoneStrip';
 import { DataPanel } from './components/DataPanel';
 import { exportFloorZip, exportBuildingZip, downloadZip } from './data/export';
 import { tierFor, nextTier } from './scene/palette';
@@ -278,6 +279,11 @@ export default function App() {
           把它收进菜单里，等于让用户自己想起来去查有没有忘事，
           而记不住正是他们来这里的原因。 */}
       <LooseStrip />
+
+      {/* 做成的事接在悬着的事下面 —— 这一对才是完整的：
+          上面是「还没做的」，下面是「已经推进的」。
+          只给上面那一半，清单就变成了罪证。 */}
+      <DoneStrip />
 
       <BuildBox
         stage={pj.stage}
