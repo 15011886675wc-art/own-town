@@ -27,7 +27,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # 必须是 22+ —— 测试脚本用 --experimental-strip-types 直接跑 .ts，
+          # 这个 flag 在 Node 20 上不存在（会报 "bad option" 直接退出）。
+          # 本机是 Node 26，所以本地一直能跑，只有 CI 会踩到这个坑。
+          node-version: 22
           cache: npm
 
       - run: npm ci

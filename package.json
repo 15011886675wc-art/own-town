@@ -12,7 +12,8 @@
     "check:layout": "node scripts/check-layout.mjs",
     "test": "node --experimental-strip-types --no-warnings scripts/logic.test.ts",
     "ingest-demo": "node --experimental-strip-types --no-warnings scripts/ingest-demo.ts",
-    "verify": "npm run check && npm run test && npm run check:layout && npm run build"
+    "verify": "npm run check && npm run test && npm run check:layout && npm run build",
+    "deploy": "VITE_BASE=/own-town/ npm run build"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",
@@ -30,5 +31,8 @@
     "puppeteer": "^25.19.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
