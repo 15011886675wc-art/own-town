@@ -147,9 +147,19 @@ export default function App() {
   // 340 是按「摩天楼 + 天空 30%」算的，但那是 30 层以后的事；
   // 前期只有一栋小楼时，340 高的天空占了半屏却什么也没装，
   // 而底部真正要操作的输入区被挤出屏幕。
-  // 260 仍能装下小平房（bodyH 60 + 屋顶 34 = 94px + 天空），
-  // 楼长到 10 层以上时 scale 会自然变小，画布会重新拿到更多逻辑空间。
-  const MIN_SCENE_H = 260;
+  // ⚠ 这里曾经是 260，它是一个真实的 bug，不只是调参。
+  //
+  // 下面的 sceneH 用 Math.max(MIN_SCENE_H, Math.min(240, ...)) 计算 ——
+  // 上限 240 比下限 260 还小，Math.max 永远胜出，
+  // 所以无论视口多矮、UI 多挤，画布永远是 260。
+  // 前面几轮「把画布从 380 砍到 300、再砍到 240」的努力全部无效：
+  // 那些数字一个都没生效过，页面上一直是 260。
+  //
+  // 现在把下限降到 132 —— 它是一条**工地横条**的高度：
+  // 楼体 60 + 屋顶 + 一小段天空 + 地面，够画出「楼在长」这件事，
+  // 但不再吃掉首屏三分之一。
+  // 真正的解法是布局：画布是门面，门面不该占掉工作区。
+  const MIN_SCENE_H = 132;
   // UI 占掉的固定高度（顶栏 + 进度带 + 悬着的事 + 操作区 + 外框 + 内边距）
   //
   // 这个数从 264 涨到 420，是因为主屏多了一块「悬着的事」。
@@ -203,7 +213,10 @@ export default function App() {
       // 砍 80px 正好让三件事全部平铺可见。
       // 300 仍装得下小平房（bodyH 60 + 屋顶 34 + 天空 30%），
       // 楼长高后 scale 变小，画布会自然拿回更多逻辑空间。
-      const sceneH = Math.max(MIN_SCENE_H, Math.min(240, Math.floor(cssRoom / scale)));
+      // 上限 200：再高天空就空得发慌，而且会把列表挤走。
+      // 下限 MIN_SCENE_H=132：矮到看得见楼就行。
+      // 两者现在真的会生效 —— 之前的 240 < 260 让 Math.max 恒胜。
+      const sceneH = Math.max(MIN_SCENE_H, Math.min(200, Math.floor(cssRoom / scale)));
       setLayout({ scale, sceneH, sceneW: WIDE });
     };
     fit();
@@ -326,7 +339,6 @@ export default function App() {
 
       <BuildBox
         stage={pj.stage}
-        floorCount={floors}
         onSubmitFloor={(title, note, evidence) => dispatch({ type: 'addFloor', title, note, evidence })}
         sources={state.sources.filter((s) => s.authState === 'granted' && s.permissions.read)}
         onStart={(name) =>

@@ -80,15 +80,21 @@ export function daysSince(iso: string, now: string): number {
  * 这和 quality.ts 的「只描述状态、不打分」是同一条原则的延续。
  */
 export function heatLabel(h: Heat, days = -1): string {
-  const base = {
+  // ⚠ 全部用「N 天」这一种格式。
+  //
+  // 上一版是 base = { warm: '两天了', ... }，于是同一列卡片里同时出现
+  // 「9 天」「3 天」「两天了」三种写法 —— 读者会以为它们量的是不同的东西。
+  // 三天数并排时，格式必须完全一致，眼睛才能直接比较大小。
+  //
+  // 只在确实有天数时给数字：「0 天」是零信息量，
+  // 而它旁边那句概括刚刚说过「今天动过」，两处自相矛盾会让人回头重读。
+  if (days > 1) return `${days} 天`;
+  return {
     fresh: '今天',
-    warm: '两天了',
-    stale: '快一周',
-    rotten: '很久了',
+    warm: '2 天',
+    stale: '一周',
+    rotten: '很久',
   }[h];
-  // 只在确实有天数时补数字 —— 「0 天」是零信息量，
-  // 而它旁边那句概括刚刚说过「今天动过」，两处自相矛盾会让读者回头重读。
-  return days > 1 ? `${days} 天` : base;
 }
 
 /** 镇子上该把这件事画多大 —— 搁越久，占的地方越大（占位感越强）。 */
@@ -161,14 +167,23 @@ export function looseDigest(ends: LooseEnd[], now: string): LooseDigest {
   // 而「都是今天动过的」紧接着就被行里的「0 天」拆穿 ——
   // 同一屏自相矛盾是最伤信任的一种不清楚。
   // 现在只说两件事：**几件**、**今天碰没碰**，不再多说一个字。
+  // ── 这条提要的存在条件，反复改过三次，最后一次才想清楚 ──
+  //
+  // v1：「N 件事在手上」—— 只是个计数，头部的 badge 已经写了。
+  // v2：加上最久那件的名字和天数 —— 但下面第一张卡就是它，
+  //     标题一样、天数一样，橙色带子占了 60px 却没说任何新东西。
+  // v3（现在）：只在**不重复卡片内容**的状态下才出这一句。
+  //     其余情况返回空串，组件据此整块不渲染。
+  //
+  // 判据很简单：这句话里的每个字，下面三行里已经有了吗？
+  // 有了就不该说。空出来的 60px 还给列表。
   const line =
     worstDays < 1
-      ? `今天碰过 ${open.length} 件事，都还新着。`
-      : worstDays < 3
-        ? `${open.length} 件悬着，最久那件「${worst.title}」${worstDays} 天没碰。`
-        : rotten > 0
-          ? `「${worst.title}」${worstDays} 天没碰了 —— 先动它，其余往后放。`
-          : `${open.length} 件悬着，「${worst.title}」${worstDays} 天没碰。`;
+      ? // 「今天碰过 N 件」不重复任何一张卡：卡片只显示每件各自的天数，
+        // 不显示「都是今天」这个整体判断。这是新增信息。
+        `今天碰过 ${open.length} 件事，都还新着。`
+      : // 其余三种都在抄第一张卡的标题和天数 —— 不说话。
+        '';
 
   return { open: open.length, done, worst, rotten, line, tone };
 }

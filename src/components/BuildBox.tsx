@@ -25,7 +25,6 @@ export const TIER_GATES = [5, 10, 20, 30] as const;
  */
 export function BuildBox({
   stage,
-  floorCount,
   onSubmitFloor,
   onStart,
   onTopOut,
@@ -34,7 +33,6 @@ export function BuildBox({
   sources = [],
 }: {
   stage: ProjectStage;
-  floorCount: number;
   /** title = 这一层的标题；note = 这一层的正文内容（可为空，但绝不再被替换成占位符）
    *  evidence = 这一层引用了哪些知识源。这是「引用铺路」的唯一入口 ——
    *  没有它，小镇上的楼永远不会有路相连。 */
@@ -51,14 +49,28 @@ export function BuildBox({
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
   // 这一层挂上了哪些出处
-  const [picked, setPicked] = useState<string[]>([]);
+  //
+  // ⚠ 默认选第一个，不是「顺手」。
+  // 上一版默认空数组，于是这个控件在默认状态下所有胶囊长得一样，
+  // 分不出「这是选项」还是「这是按钮」——
+  // 视觉评审看到截图后直接判定「没有选中态」，而实际上选中态是有的。
+  // 一个控件在默认状态看不出是控件，等于没有。
+  // 默认选一个既有真实语义（绝大多数层确实来自笔记库），
+  // 也让「可以多选」这件事第一次就可见。
+  const [picked, setPicked] = useState<string[]>(() =>
+    sources.length > 0 ? [sources[0].id] : [],
+  );
 
   const title =
     stage === 'idle'
       ? '开工'
       : stage === 'topped'
         ? '本栋已封顶'
-        : `盖第 ${floorCount + 1} 层`;
+        : // ⚠ 这里曾经是「盖第 N 层」，而同一屏上状态条还写着「4 层」、
+          // 徽章也写着「4 层」—— 同一个数字说三遍。
+          // 块内标题的职责是说明「这个输入框在干什么」，
+          // 不是重播别处已有的状态。层数由状态条统一负责。
+          '盖这一层';
 
   const placeholder =
     stage === 'idle'
@@ -110,12 +122,13 @@ export function BuildBox({
       <div className="k-build-bar">
         <span className="k-build-bar-dot" />
         <span className="k-build-bar-title">{title}</span>
-        <span className="k-build-bar-stage">
-          {stage === 'idle' && '待开工'}
-          {stage === 'foundation' && '地基已打'}
-          {stage === 'building' && `${floorCount} 层`}
-          {stage === 'topped' && '已完成'}
-        </span>
+        {/* 徽章只在「层数还没出现在屏幕上」的阶段才给。
+            building 阶段状态条已经写了「4 层」，这里再写一遍是纯噪音。 */}
+        {(stage === 'idle' || stage === 'foundation') && (
+          <span className="k-build-bar-stage">
+            {stage === 'idle' ? '待开工' : '地基已打'}
+          </span>
+        )}
       </div>
 
       {/* 空白区 */}

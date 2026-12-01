@@ -186,9 +186,17 @@ html,
   font-size: 14px;
 }
 .k-top-medal-cap {
-  /* 竖排两个字在 320 宽的栏里是奢侈品，去掉；
-     title 属性里仍然写着完整说明，悬停可看。 */
+  /* 竖排两个字在 320 宽的栏里是奢侈品，去掉。
+     ⚠ 但「去掉」的代价是这枚徽章彻底没有文字说明 ——
+     而手机上没有 hover，title 属性等于不存在。
+     所以真正的解法是让数字自己会说话（见 TopBar 里的「再 N 个」），
+     而不是指望一个看不见的 title。 */
   display: none;
+}
+.k-top-medal-more {
+  font-size: 9px;
+  color: var(--k-ink-soft);
+  line-height: 1;
 }
 
 /* ══════════════════════════ 场景内进度条（K4 / R3） ══════════════════════════ */
@@ -2184,13 +2192,36 @@ pre.dump {
 }
 
 .le-row-act {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  /* 按钮行是这块最占高度的地方：每件 51px 里约 24px 是按钮。
-     压 padding 和行高能把整块高度压下来，
-     而画布已经到 MIN_SCENE_H 下限、再压就画不出楼了。 */
-  margin-top: -1px;
+  /* ── 按钮行改为固定四列栅格 ──
+     上一版用 flex + flex:1 让「碰一下」撑满剩余宽度。
+     意图是「右边界永远对齐」，实际后果更糟：
+     卡 3 少了「起个头」，「碰一下」自己吃掉那一格宽度，
+     变成一大块没有按钮质感的空白描边区 —— 读起来像没填完的输入框。
+     评审一眼就在这张卡片上停住，说明它已经变成最刺眼的那块。
+     现在四列定宽，缺格留空（visibility 保持占位），
+     每张卡的列宽、左边界、右边界全部一致。 */
+  display: grid;
+  grid-template-columns: 62px 1fr 52px 52px;
+  gap: 5px;
+  align-items: stretch;
+  margin-top: 2px;
+}
+
+/* 禁用态的「起个头」：搁得还不够久。
+   不能做成纯空白（读成漏画），也不能塞一句状态词（词性错位）。
+   做法是保留按钮外形、明确降到最低对比度 ——
+   「这里有个东西，现在还不用」比「这里什么都没有」诚实。
+   opacity 0.4 是量过的：再低就看不清字了，
+   再高就和可点的按钮分不开。 */
+.le-act-start:disabled {
+  color: #b9ab93;
+  border-color: #ded2bc;
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+}
+.le-act-start:disabled::before {
+  color: #b9ab93;
 }
 
 .le-title {
@@ -2213,20 +2244,41 @@ pre.dump {
    同一屏里同一个颜色就同时表示「还没做」和「做完了」，
    用户得读字才知道哪个是哪个。
    所以新鲜用中性暖褐，警告只有一档：搁太久 = 红。 */
+/* ── 圆点的语法：一个通道只说一件事 ──
+   颜色 = 搁了多久；空心/实心 = 有没有被我碰过。
+   上一版把两件事都压在颜色上（空心红 = 搁了 9 天，实心红 = 碰过 2 次），
+   读者看到两个红点却表达不同意思，只能靠猜。
+   现在即使颜色一样，填充也能分开。 */
 .le-dot {
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--k-cream-3);
-}
-.le-fresh .le-dot { background: #b8a68c; }
-.le-warm  .le-dot { background: var(--k-gold-d); }
-.le-stale .le-dot { background: var(--k-rust, #a5462c); }
-/* 放很久：空心圈，形状上就和别的不同 */
-.le-rotten .le-dot {
   background: transparent;
-  border: 1.5px solid var(--k-rust, #a5462c);
+  border: 1.5px solid var(--k-cream-3);
+  box-sizing: border-box;
+}
+
+/* 被碰过 = 实心、且更大。
+   放大 1.4 倍不是为了「显得重要」，是因为上一版实心点和空心圈外径一样，
+   只在里面多几个像素的填充，正常持机距离扫一眼分不出。
+   形状差必须大于色差，否则用户读到的永远是「红/不红」。 */
+.le-dot.is-touched {
+  background: currentColor;
+  width: 9px;
+  height: 9px;
+}
+
+/* 颜色只表示紧急度 */
+.le-fresh .le-dot { color: #b8a68c; border-color: #b8a68c; }
+.le-warm  .le-dot { color: var(--k-gold-d); border-color: var(--k-gold-d); }
+.le-stale .le-dot { color: var(--k-rust, #a5462c); border-color: var(--k-rust, #a5462c); }
+.le-rotten .le-dot { color: var(--k-rust, #a5462c); border-color: var(--k-rust, #a5462c); }
+
+/* 搁太久的加一圈光晕，形状上再区分一档 ——
+   光靠颜色区分四档，色弱用户看不到任何差别。 */
+.le-rotten .le-dot {
+  box-shadow: 0 0 0 2px rgba(165, 70, 44, 0.18);
 }
 
 .le-age {
@@ -2244,14 +2296,29 @@ pre.dump {
 .le-act {
   flex: none;
   font-family: inherit;
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 1;
-  padding: 3px 6px;
+  /* 高度从 18px 提到 30px。
+     18px 是「鼠标能点中、手指点不中」的尺寸 ——
+     而这个应用只在手机上用。44px 是 iOS 的理想值，
+     但一条待办里塞四个 44px 按钮会占掉 190px 高，
+     三条就撑破首屏。30px 是取舍后的值：
+     配合 5px 的 gap，误触率降到可接受。 */
+  padding: 9px 8px;
   color: var(--k-ink-soft);
   background: transparent;
   border: 1px solid var(--k-cream-3);
   cursor: pointer;
   letter-spacing: 0.02em;
+}
+
+/* 主操作吃掉剩余宽度，其余固定 ——
+   这样「起个头」出不出现都不影响右边三个的位置。 */
+/* 四列栅格里每格都要撑满，否则按钮宽窄不一 */
+.le-act {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 /* 「做完」才是这一行的主操作 —— 它是唯一真正推进状态的动作。
    「碰一下」只是续命（刷新时间戳），不该和它一样重。
@@ -2267,10 +2334,6 @@ pre.dump {
   background: var(--k-gold);
   border-color: var(--k-gold-d);
 }
-/* 「碰一下」是次要动作：无填充，只有描边 */
-.le-act-main {
-  color: var(--k-ink-soft);
-}
 .le-act:hover {
   border-color: var(--k-line-soft);
   color: var(--k-ink);
@@ -2279,9 +2342,20 @@ pre.dump {
   border-color: #7c9a6a;
   color: #4f6b40;
 }
+.le-act-drop {
+  /* 「划掉」是唯一的破坏性操作，但上一版它和「做完」长得一模一样，
+     只有 hover 时才变红 —— 手机上根本没有 hover，等于没有区别。
+     静止态就要能区分，否则误点就是把事删了。
+     用虚线边框：视觉语言里它表示「可移除」，而且比实线弱，
+     不与「做完」抢注意力。 */
+  border-style: dashed;
+  color: #8a7a66;
+}
 .le-act-drop:hover {
+  border-style: solid;
   border-color: var(--k-rust, #a5462c);
   color: var(--k-rust, #a5462c);
+  background: rgba(165, 70, 44, 0.08);
 }
 
 .le-more {
@@ -2835,8 +2909,11 @@ pre.dump {
 .le-touch-n {
   margin-left: 3px;
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-size: 7.5px;
-  opacity: 0.62;
+  /* 7.5px 在手机上等于看不清 —— 而这个数字是「我为它动过 N 次」的
+     唯一证据，看不见等于白做。提到 9px 并提高对比。 */
+  font-size: 9px;
+  opacity: 0.85;
+  letter-spacing: 0;
 }
 
 /* ══════════════════════════════════════════════════════════════

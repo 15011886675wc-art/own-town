@@ -64,8 +64,15 @@ export function TopBar({
             勋章是长期成就，项目名是当前正在做的事 —— 让位的是前者。 */}
         <MedalIcon tier={tier ?? 'bronze'} size={40} locked={!tier} />
         <div className="k-top-medal-num">
+          {/* ── 保持「1/5」，不在这里加字 ──
+              试过两轮把含义写进这枚徽章（「再 4 个」「1/5 栋」），
+              两次都把项目名挤到 79–92px（需要 94px），布局自检当场报红。
+              顶栏 320px 里没有多余的空间 —— 这里的每一个字都是从项目名身上割的。
+              所以含义不在这里解决，而是交给下面进度条那一行：
+              那里有整屏宽度，可以写「已经落成 1 栋，再 4 栋升银勋章」。
+              徽章只负责「有个进度，点进菜单能看全」。 */}
           <b>{completed}</b>
-          <span>{next ? `/${MEDAL_THRESHOLDS[next.tier]}` : '★'}</span>
+          <span>{next ? `/${MEDAL_THRESHOLDS[next.tier]}` : ' ★'}</span>
         </div>
         <div className="k-top-medal-cap">勋章</div>
       </div>

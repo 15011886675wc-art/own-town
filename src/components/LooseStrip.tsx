@@ -132,14 +132,25 @@ export function LooseStrip() {
         )}
       </div>
 
-      {/* 一句话概括：语气随搁置时长升级 */}
-      <p className="le-line">{d.line}</p>
+      {/* 一句话概括：只在它没重复下面卡片内容时才出现。
+          d.line 为空 = 这句话的内容下面已经说过，就不占这块高度。 */}
+      {d.line && <p className="le-line">{d.line}</p>}
 
       {/* 直给前三件。每件两段式：上排信息，下排动作。 */}
       {[...shown, ...(open ? overflow : [])].map((e) => (
         <div key={e.id} className={`le-item ${HEAT_CLASS[heatOf(e, now)]}`}>
           <div className="le-row-top">
-            <span className="le-dot" aria-hidden />
+            {/* ── 圆点的语法（上一版是乱的）──
+                上一版：空心红点 = 搁了 9 天，「实心红点」= 碰过 2 次。
+                两种完全不同的信息共用同一个颜色通道，读者无法区分。
+                现在拆成两个正交的维度：
+                  形状/填充 = 有没有被我碰过（空心 = 从没碰过，实心 = 碰过）
+                  颜色     = 搁了多久（沿用 le-fresh/warm/stale/rotten 的既有色阶）
+                一个通道只说一件事。 */}
+            <span
+              className={`le-dot ${(e.touchCount ?? 0) > 0 ? 'is-touched' : ''}`}
+              aria-hidden
+            />
             {editingId === e.id ? (
               <input
                 className="le-edit"
@@ -180,20 +191,41 @@ export function LooseStrip() {
             </span>
           </div>
           <div className="le-row-act">
-            {/* ── 「起个头」什么时候出现 ──
-                只有搁了 3 天以上的才给。刚记下的事不需要 ——
-                那正是它还没变成负担的时候，给了反而像在催。
-                搁久了说明它不是顺手能做完的，才需要一个小到
-                不可能失败的入口去打断「越不敢碰越大」的循环。 */}
-            {needsStarting(daysSince(e.touchedAt, now)) && (
-              <button
-                className="le-act le-act-start"
-                title="不用想整件事，先碰它两分钟"
-                onClick={() => setStartingId(e.id)}
-              >
-                起个头
-              </button>
-            )}
+            {/* ── 按钮组的排法，改过四次，每次都是同一个教训：位置必须稳定 ──
+                v1 四个等宽按钮，18px 高、无主次，全都点不准；
+                v2 加了「起个头」的条件显示，结果第 1、2 张卡有它、
+                    第 3 张没有，「做完」整体左移 60px，
+                    连续操作时手指正好落在上一张「碰一下」的位置 —— 误触就是这么来的。
+                v3 用 flex + flex:1 让主操作撑满剩余宽度。右边界确实对齐了，
+                    但卡 3 少了「起个头」时，「碰一下」自己吃掉那一格，
+                    变成一大块没有按钮质感的空白描边区 —— 比不齐更刺眼。
+                v4（现在）：固定四列栅格，缺格用 visibility:hidden 占位。
+                    列宽、左边界、右边界、按钮高度全部一致，
+                    而且「划掉」的位置在任何状态下都不动。
+                    「划掉」是破坏性操作，它的位置绝不能漂移 —— 这是唯一不能妥协的一条。 */}
+            {/*
+              ── 为什么「起个头」现在永远渲染 ──
+              规则没变：只有搁 3 天以上才**需要**这个入口（scene/starting.ts）。
+              变的是表达方式。之前用「条件渲染」，缺位时就留一个洞：
+                · 留纯空白 → 读成「漏画了」；
+                · 填个「还新」 → 词性错位、没有主语、像截断的半句话，
+                  而且放在动作槽里会被当成按钮去点。
+              两个都不是答案。真正的问题是：**按钮行里不该有洞。**
+              所以现在这一格永远有按钮，只是 3 天内的那档不可点、明显更弱，
+              并在 title 里说清楚为什么 —— 禁用态必须给原因，否则就是一面墙。
+              这样列宽天然一致，不需要占位 hack。 */}
+            <button
+              className="le-act le-act-start"
+              disabled={!needsStarting(daysSince(e.touchedAt, now))}
+              title={
+                needsStarting(daysSince(e.touchedAt, now))
+                  ? '不用想整件事，先碰它两分钟'
+                  : `才搁了 ${daysSince(e.touchedAt, now)} 天，还用不着专门起个头 —— 直接做就行`
+              }
+              onClick={() => setStartingId(e.id)}
+            >
+              起个头
+            </button>
             <button
               className="le-act le-act-main"
               title="我还没忘 —— 刷新它的最后动作时间"
@@ -202,8 +234,13 @@ export function LooseStrip() {
               碰一下
               {/* 累计碰过几次：不是连续天数（断一天就归零会伤人），
                   是「我为它动过 N 次」的证据，只增不减。 */}
+              {/* 上一版是个裸数字「碰一下 2」—— 读到的人分不清
+                  是「碰过 2 次」还是「还剩 2 次」还是「第 2 次」。
+                  加一个「×」：乘法符号在这类计数里只有一个读法。 */}
               {(e.touchCount ?? 0) > 0 && (
-                <span className="le-touch-n">{e.touchCount}</span>
+                <span className="le-touch-n" aria-label={`已碰过 ${e.touchCount} 次`}>
+                  ×{e.touchCount}
+                </span>
               )}
             </button>
             <button

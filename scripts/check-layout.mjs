@@ -152,8 +152,15 @@ async function main() {
       }
 
       // ── R11：进度条视觉比例必须和它自己声明的数字一致 ──
-      if (m.fillPct !== null && m.ariaPct !== null && Math.abs(m.fillPct - m.ariaPct) > 6) {
-        bad('R11', `${vp.name}: 进度条视觉 ${m.fillPct}% 与声明 ${m.ariaPct}% 不一致`);
+      // 容差 6 太松了：实测看到 69% 而声明 80%（差 11）时它居然报「通过」，
+      // 于是这个真实的 R11 违规在自检里活了很久，是我手动量 DOM 才发现的。
+      // 容差收紧到 2：像素风描边会让填充差 1–2px，
+      // 但百分比不该差 2 个点以上 —— 差更多就说明分子分母不是同一把尺子。
+      if (m.fillPct !== null && m.ariaPct !== null && Math.abs(m.fillPct - m.ariaPct) > 2) {
+        bad(
+          'R11',
+          `${vp.name}: 进度条视觉 ${m.fillPct}% 与声明 ${m.ariaPct}% 不一致（容差 2）`,
+        );
       }
       // 文字里的百分比必须等于 aria 值
       if (m.valText && m.ariaPct !== null) {
