@@ -2,7 +2,11 @@
 
 > 把每天做的事盖成楼。做完的住进小镇，没做完的一直在镇子上等你。
 
-**当前状态：能日常使用的本地应用。** 数据存在这台设备的浏览器里，关掉再开还在；可以装到手机主屏，断网也能打开。没有账户、没有订阅、没有云同步、没有任何网络上传。
+**当前状态：已上线，可装到手机主屏使用。**
+
+🔗 **https://15011886675wc-art.github.io/own-town/**
+
+数据存在这台设备的浏览器里，关掉再开还在；断网也能打开。没有账户、没有订阅、没有云同步、没有任何网络上传。
 
 ---
 
@@ -11,7 +15,6 @@
 ```bash
 npm install
 npm run dev       # 开发服务器（不注册 service worker）
-npm run build
 npm run preview   # 生产预览 —— 离线能力和安装提示只在这里能测
 ```
 
@@ -130,10 +133,30 @@ scripts/
 CONSTRAINTS.md            最高约束，任何改动与它冲突以它为准
 ```
 
+## 部署
+
+托管在 **GitHub Pages**，推送到 `main` 自动部署（`.github/workflows/deploy.yml`）。
+
+```
+https://15011886675wc-art.github.io/own-town/
+```
+
+工作流做三件事，任何一步失败就不上线：跑约束自检 + 320 项逻辑测试 → 用 `VITE_BASE=/own-town/` 构建 → 发布 `dist`。
+
+**为什么 base 必须可配置**：项目站点挂在 `/<仓库名>/` 子路径下。写死 `'/'` 时 `/sw.js` 会去请求 `github.io/sw.js`（整个 GitHub Pages 的根），404 —— SW 装不上、离线能力消失、图标全裂。`vite.config.ts` 从 `VITE_BASE` 环境变量取，本地默认 `/`。
+
+**为什么 sw.js 里的路径从 `self.location` 推**：同一个文件可能部署在 `/sw.js` 也可能在 `/own-town/sw.js`。用 `new URL('./', self.location.href).pathname` 算出自己的目录，再拼缓存路径，部署到哪都对。
+
+**为什么 SW 注册不能写 `scope: '/'`**：SW 只能控制它所在目录及以下，声明更宽的 scope 会被浏览器拒绝（就算文件找得到也注册失败）。
+
+本地构建子路径版本：`npm run deploy`（等价于 `VITE_BASE=/own-town/ npm run build`）。
+
+**CI 必须用 Node 22+**：测试用 `--experimental-strip-types` 直接跑 `.ts`，这个 flag 在 Node 20 上不存在，会报 `bad option: --experimental-strip-types` 直接退出。
+
 ## 已知边界
 
 - **没有云同步。** 换设备、清浏览器数据会丢。面板里给了「导出 Markdown / JSON」作为出口，需要用户自己做。
-- **只有本机能用。** 没有部署；要给别人用，得先有个域名和一个静态托管。
+- **GitHub Pages 在中国大陆访问可能不稳定**，且 `github.io` 域名无法在国内备案。要正经卖，得换成自己的域名 + 国内可用的托管。
 - 检索是关键词全匹配，不是语义检索。
 - 图书馆/工坊/档案馆仍是模拟数据（`tasks: []`，无网络请求）。真正能打动人的东西目前是「记录质量」与「悬着的事」。
 
